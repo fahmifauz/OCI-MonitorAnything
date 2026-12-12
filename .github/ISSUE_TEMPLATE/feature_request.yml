@@ -1,0 +1,34 @@
+name: Feature Request
+description: Suggest a new capability or enhancement for OCI-MonitorAnything
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - OCI FinOps & Always Free Guardrails
+        - Web NOC Dashboard UI/UX
+        - Telegram Bot & Mini App
+        - Agent Telemetry & Discovery
+        - Installer / Deployment / Docker
+        - Documentation / AGENTS.md
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What operational challenge does this solve for 1-instance or multi-instance OCI fleets?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: true

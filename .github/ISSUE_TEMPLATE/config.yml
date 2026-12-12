@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: OCI Instance Principal IAM Setup Guide
+    url: https://github.com/whxxyu/OCI-MonitorAnything/blob/main/docs/oci-iam-setup.md
+    about: Step-by-step zero-API-key OCI Dynamic Group & Policy setup
+  - name: Telegram Bot & Mini App Setup
+    url: https://github.com/whxxyu/OCI-MonitorAnything/blob/main/docs/telegram-bot-setup.md
+    about: Configure BotFather, interactive commands, and Zero-Trust Mini App auto-login
+  - name: AI Agent Deployment Playbook (AGENTS.md)
+    url: https://github.com/whxxyu/OCI-MonitorAnything/blob/main/AGENTS.md
+    about: Deterministic install & ops guide for AI coding/infra agents
+  - name: Security Policy
+    url: https://github.com/whxxyu/OCI-MonitorAnything/blob/main/SECURITY.md
+    about: Report vulnerabilities privately without creating a public issue

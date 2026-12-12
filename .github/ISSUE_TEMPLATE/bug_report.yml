@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in OCI-MonitorAnything
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **OCI-MonitorAnything**! Please avoid pasting real OCIDs, public IPs, tokens, or passwords.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Control Plane Hub (oci-noc-hub)
+        - Fleet & FinOps Agent (oci-noc-agent)
+        - Native Go OCI FinOps / Budgets SDK
+        - Web Dashboard (React UI)
+        - Telegram Bot / Mini App / PNG Chart
+        - Installer (scripts/install.sh) / Docker
+    validations:
+      required: true
+
+  - type: dropdown
+    id: topology
+    attributes:
+      label: Deployment Topology
+      options:
+        - 1-Instance (All-in-One)
+        - Multi-Instance (2+ nodes)
+        - Docker / Docker Compose
+        - Standalone --demo Mode
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version & Architecture
+      placeholder: "e.g. v1.0.0 · Ubuntu 24.04 · linux/arm64 (Ampere A1)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Preflight Output (Sanitized)
+      description: Output from `oci-noc-agent --check-oci` or `journalctl -u oci-monitor-anything-hub -n 40` (redact secrets).
+      render: shell
