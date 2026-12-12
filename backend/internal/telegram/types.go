@@ -201,7 +201,9 @@ type Backend interface {
 	Snapshot() FleetSnapshot
 	QueryMetrics(nodeID, rangeStr string) ([]protocol.MetricSample, error)
 	DiskBreakdown(ctx context.Context, nodeID string) ([]protocol.DiskDirEntry, error)
+	GetAlert(alertID int64) (*protocol.AlertRecord, error)
 	AckAlert(alertID int64, actor string) error
+	RestartService(ctx context.Context, nodeID, unit, actor string) (string, error)
 	RunProbes(ctx context.Context, actor string) ([]protocol.ProbeView, error)
 	SyncAllFinOps(ctx context.Context, actor string) map[string]string
 	UpsertBudget(ctx context.Context, nodeID string, req protocol.RPCUpsertBudgetRequest, actor string) (protocol.RPCUpsertBudgetResponse, error)

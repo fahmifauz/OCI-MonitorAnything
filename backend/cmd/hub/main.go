@@ -1331,12 +1331,34 @@ func (h *Hub) DiskBreakdown(ctx context.Context, nodeID string) ([]protocol.Disk
 	return out.Dirs, nil
 }
 
+func (h *Hub) GetAlert(alertID int64) (*protocol.AlertRecord, error) {
+	return h.store.GetAlertByID(alertID)
+}
+
 func (h *Hub) AckAlert(alertID int64, actor string) error {
 	if err := h.store.AcknowledgeAlert(alertID); err != nil {
 		return err
 	}
 	_ = h.store.InsertAudit(actor, "bot-api", "alert.ack", fmt.Sprintf("alert#%d", alertID), "ok", "acknowledged")
 	return nil
+}
+
+func (h *Hub) RestartService(ctx context.Context, nodeID, unit, actor string) (string, error) {
+	res, err := h.callAgentRPC(ctx, nodeID, "service_action", protocol.RPCServiceActionRequest{
+		Unit: unit, Action: "restart",
+	}, 25*time.Second)
+	if err != nil {
+		_ = h.store.InsertAudit(actor, "bot-api", "service.restart", nodeID+"/"+unit, "failed", err.Error())
+		return "", err
+	}
+	var out protocol.RPCServiceActionResponse
+	_ = json.Unmarshal(res.Payload, &out)
+	state := "active"
+	if out.Service != nil && out.Service.ActiveState != "" {
+		state = out.Service.ActiveState
+	}
+	_ = h.store.InsertAudit(actor, "bot-api", "service.restart", nodeID+"/"+unit, "ok", "restarted via telegram alert")
+	return fmt.Sprintf("%s (%s) → %s", unit, nodeID, state), nil
 }
 
 func (h *Hub) RunProbes(ctx context.Context, actor string) ([]protocol.ProbeView, error) {
@@ -1600,7 +1622,7 @@ func (h *Hub) handleTestTelegram(w http.ResponseWriter, r *http.Request, user st
 		return
 	}
 	card := telegram.FormatTestCard(user, h.Snapshot())
-	if err := h.alerts.SendTelegramHTML(card, telegram.AlertKeyboard(0, true)); err != nil {
+	if err := h.alerts.SendTelegramHTML(card, telegram.AlertKeyboard(0, true, "")); err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}

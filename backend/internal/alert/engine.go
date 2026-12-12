@@ -3,6 +3,8 @@ package alert
 import (
 	"context"
 	"fmt"
+	"strings"
+	"sync"
 	"time"
 
 	"oci-monitor-anything/internal/protocol"
@@ -14,13 +16,17 @@ type Engine struct {
 	store     *store.Store
 	tg        *telegram.Client
 	tgEnabled bool
+
+	mu           sync.Mutex
+	svcDownSince map[string]time.Time
 }
 
 func NewEngine(st *store.Store, tgClient *telegram.Client, tgEnabled bool) *Engine {
 	return &Engine{
-		store:     st,
-		tg:        tgClient,
-		tgEnabled: tgEnabled && tgClient != nil && tgClient.Configured(),
+		store:        st,
+		tg:           tgClient,
+		tgEnabled:    tgEnabled && tgClient != nil && tgClient.Configured(),
+		svcDownSince: make(map[string]time.Time),
 	}
 }
 
@@ -33,37 +39,53 @@ func (e *Engine) TelegramEnabled() bool {
 }
 
 func (e *Engine) SendTelegramHTML(richHTML string, markup *telegram.InlineKeyboardMarkup) error {
-	if !e.TelegramConfigured() {
-		return fmt.Errorf("telegram not configured")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if _, err := e.tg.SendRichMessage(ctx, "", richHTML, nil, markup, false); err == nil {
-		return nil
-	}
-	_, err := e.tg.SendMessage(ctx, "", richHTML, markup, false)
+	_, err := e.sendTelegramHTMLWithID(richHTML, markup)
 	return err
 }
 
+func (e *Engine) sendTelegramHTMLWithID(richHTML string, markup *telegram.InlineKeyboardMarkup) (int64, error) {
+	if !e.TelegramConfigured() {
+		return 0, fmt.Errorf("telegram not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if msgID, err := e.tg.SendRichMessage(ctx, "", richHTML, nil, markup, false); err == nil {
+		return msgID, nil
+	}
+	return e.tg.SendMessage(ctx, "", richHTML, markup, false)
+}
+
 func (e *Engine) trigger(ruleKey, severity, nodeID, source, title, detail string) {
+	e.triggerWithAction(ruleKey, severity, nodeID, source, title, detail, "")
+}
+
+func (e *Engine) triggerWithAction(ruleKey, severity, nodeID, source, title, detail, restartUnit string) {
 	rec, isNew, err := e.store.UpsertAlert(ruleKey, severity, nodeID, source, title, detail)
 	if err != nil || rec == nil {
 		return
 	}
 	if isNew && e.tgEnabled && (severity == "critical" || severity == "warning") {
-		card := telegram.FormatAlertCard(*rec, "")
-		kb := telegram.AlertKeyboard(rec.ID, false)
-		if err := e.SendTelegramHTML(card, kb); err == nil {
-			_ = e.store.MarkAlertNotified(rec.ID)
+		card := telegram.FormatAlertCard(*rec, "", "")
+		kb := telegram.AlertKeyboard(rec.ID, false, restartUnit)
+		if msgID, err := e.sendTelegramHTMLWithID(card, kb); err == nil {
+			_ = e.store.MarkAlertNotified(rec.ID, msgID)
 		}
 	}
 }
 
 func (e *Engine) resolve(ruleKey, title, nodeID string) {
-	resolved, startedTS, err := e.store.ResolveAlertByRule(ruleKey)
+	resolved, startedTS, origMsgID, rec, err := e.store.ResolveAlertByRule(ruleKey)
 	if err == nil && resolved && e.tgEnabled {
+		// Auto-clean the original red alert message in place so no stale action buttons remain
+		if origMsgID > 0 && rec != nil {
+			go func(mid int64, r protocol.AlertRecord) {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				_ = e.tg.EditRichMessage(ctx, "", mid, telegram.FormatAlertCard(r, "", ""), nil, telegram.AlertKeyboard(0, true, ""))
+			}(origMsgID, *rec)
+		}
 		card := telegram.FormatResolvedCard(title, nodeID, ruleKey, startedTS)
-		kb := telegram.AlertKeyboard(0, true)
+		kb := telegram.AlertKeyboard(0, true, "")
 		_ = e.SendTelegramHTML(card, kb)
 	}
 }
@@ -95,14 +117,71 @@ func (e *Engine) EvaluateTelemetry(nodeID string, m protocol.MetricSample, servi
 		e.resolve("disk_high:"+nodeID, telegram.L("High disk usage on ", "Kapasitas disk hampir penuh pada ")+nodeID, nodeID)
 	}
 
+	now := time.Now()
+	presentRules := make(map[string]bool, len(services))
+
 	for _, svc := range services {
 		key := fmt.Sprintf("svc_down:%s:%s", nodeID, svc.Unit)
-		if svc.ActiveState == "failed" || (svc.CanControl && svc.ActiveState != "active" && svc.ActiveState != "activating") {
-			e.trigger(key, "critical", nodeID, "systemd",
-				fmt.Sprintf(telegram.L("Service stopped: %s on %s", "Layanan berhenti: %s pada %s"), svc.Unit, nodeID),
-				fmt.Sprintf(telegram.L("Unit %s state is %s (%s)", "Status unit %s saat ini %s (%s)"), svc.Unit, svc.ActiveState, svc.SubState))
-		} else if svc.ActiveState == "active" {
+		presentRules[key] = true
+
+		// Ignore healthy or normal transient states during graceful reloads/restarts
+		if svc.ActiveState == "active" {
+			e.mu.Lock()
+			delete(e.svcDownSince, key)
+			e.mu.Unlock()
 			e.resolve(key, fmt.Sprintf(telegram.L("Service %s on %s", "Layanan %s pada %s"), svc.Unit, nodeID), nodeID)
+			continue
+		}
+		if svc.ActiveState == "activating" || svc.ActiveState == "reloading" {
+			continue
+		}
+
+		isDown := svc.ActiveState == "failed" || (svc.CanControl && svc.ActiveState != "active")
+		if !isDown {
+			continue
+		}
+
+		// Anti-flap grace period: require 10s for 'failed', 15s for 'deactivating'/'inactive'
+		// so normal `systemctl restart` transitions never spam false-positive alerts.
+		grace := 15 * time.Second
+		if svc.ActiveState == "failed" {
+			grace = 10 * time.Second
+		}
+
+		e.mu.Lock()
+		firstSeen, seen := e.svcDownSince[key]
+		if !seen {
+			e.svcDownSince[key] = now
+			e.mu.Unlock()
+			continue
+		}
+		elapsed := now.Sub(firstSeen)
+		e.mu.Unlock()
+
+		if elapsed < grace {
+			continue
+		}
+
+		restartUnit := ""
+		if svc.CanControl {
+			restartUnit = svc.Unit
+		}
+		e.triggerWithAction(key, "critical", nodeID, "systemd",
+			fmt.Sprintf(telegram.L("Service stopped: %s on %s", "Layanan berhenti: %s pada %s"), svc.Unit, nodeID),
+			fmt.Sprintf(telegram.L("Unit %s state is %s (%s)", "Status unit %s saat ini %s (%s)"), svc.Unit, svc.ActiveState, svc.SubState),
+			restartUnit)
+	}
+
+	// Auto-resolve stale svc_down alerts if a unit was uninstalled/disabled and disappeared from discovery
+	if activeKeys, err := e.store.ListActiveServiceAlertRules(nodeID); err == nil {
+		for _, k := range activeKeys {
+			if !presentRules[k] {
+				unit := strings.TrimPrefix(k, "svc_down:"+nodeID+":")
+				e.mu.Lock()
+				delete(e.svcDownSince, k)
+				e.mu.Unlock()
+				e.resolve(k, fmt.Sprintf(telegram.L("Service %s on %s", "Layanan %s pada %s"), unit, nodeID), nodeID)
+			}
 		}
 	}
 }

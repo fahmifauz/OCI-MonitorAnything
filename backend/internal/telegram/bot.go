@@ -564,18 +564,61 @@ func (b *Bot) handleCallback(ctx context.Context, cb *CallbackQuery) {
 			_ = b.client.AnswerCallbackQuery(ctx, cb.ID, L("Invalid alert ID", "ID peringatan tidak valid"), true)
 			return
 		}
-		if err := b.backend.AckAlert(alertID, actor); err != nil {
-			_ = b.client.AnswerCallbackQuery(ctx, cb.ID, L("Ack failed: ", "Gagal mengonfirmasi: ")+err.Error(), true)
+		rec, gerr := b.backend.GetAlert(alertID)
+		if gerr != nil || rec == nil {
+			ackAsync(L("Alert already cleared ✓", "Peringatan ini sudah selesai ✓"))
+			_ = b.client.EditReplyMarkup(ctx, chatStr, msgID, AlertKeyboard(0, true, ""))
 			return
 		}
-		ackAsync(L("Acknowledged ✓", "Peringatan dikonfirmasi ✓"))
-		snap := b.refreshSnapshot()
-		for _, a := range snap.Alerts {
-			if a.ID == alertID {
-				b.editRichSafe(ctx, chatStr, msgID, FormatAlertCard(a, actor), AlertKeyboard(alertID, true))
-				break
-			}
+		if rec.Status == "resolved" {
+			ackAsync(L("Incident already resolved ✅", "Gangguan ini sudah teratasi ✅"))
+			b.editRichSafe(ctx, chatStr, msgID, FormatAlertCard(*rec, "", ""), AlertKeyboard(0, true, ""))
+			return
 		}
+		if err := b.backend.AckAlert(alertID, actor); err != nil {
+			_ = b.client.AnswerCallbackQuery(ctx, cb.ID, L("Failed: ", "Gagal: ")+err.Error(), true)
+			return
+		}
+		ackAsync(L("Marked as handled ✓", "Ditandai sedang ditangani ✓"))
+		rec.Status = "acknowledged"
+		b.editRichSafe(ctx, chatStr, msgID, FormatAlertCard(*rec, actor, ""), AlertKeyboard(alertID, true, ""))
+
+	case strings.HasPrefix(data, "asvc:"):
+		idStr := strings.TrimPrefix(data, "asvc:")
+		alertID, err := strconv.ParseInt(idStr, 10, 64)
+		if err != nil {
+			_ = b.client.AnswerCallbackQuery(ctx, cb.ID, L("Invalid alert ID", "ID peringatan tidak valid"), true)
+			return
+		}
+		rec, gerr := b.backend.GetAlert(alertID)
+		if gerr != nil || rec == nil {
+			ackAsync(L("Alert already cleared ✓", "Peringatan ini sudah selesai ✓"))
+			_ = b.client.EditReplyMarkup(ctx, chatStr, msgID, AlertKeyboard(0, true, ""))
+			return
+		}
+		if rec.Status == "resolved" {
+			ackAsync(L("Service already recovered ✅", "Layanan sudah kembali aktif ✅"))
+			b.editRichSafe(ctx, chatStr, msgID, FormatAlertCard(*rec, "", ""), AlertKeyboard(0, true, ""))
+			return
+		}
+		// RuleKey format: svc_down:<nodeID>:<unit>
+		parts := strings.SplitN(rec.RuleKey, ":", 3)
+		if len(parts) != 3 || parts[0] != "svc_down" {
+			ackAsync(L("Unsupported action", "Aksi tidak tersedia"))
+			return
+		}
+		nodeID, unit := parts[1], parts[2]
+		ackAsync(fmt.Sprintf("🔄 %s %s...", L("Restarting", "Memulai ulang"), unit))
+		resOut, rerr := b.backend.RestartService(ctx, nodeID, unit, actor)
+		if rerr != nil {
+			note := fmt.Sprintf("❌ %s %s: %s", L("Restart failed for", "Gagal memulai ulang"), unit, rerr.Error())
+			b.editRichSafe(ctx, chatStr, msgID, FormatAlertCard(*rec, "", note), AlertKeyboard(alertID, false, unit))
+			return
+		}
+		_ = b.backend.AckAlert(alertID, actor)
+		rec.Status = "acknowledged"
+		note := fmt.Sprintf("🔄 %s", resOut)
+		b.editRichSafe(ctx, chatStr, msgID, FormatAlertCard(*rec, actor, note), AlertKeyboard(alertID, true, ""))
 
 	case data == "op:sync_finops":
 		ackAsync(L("Syncing OCI billing...", "Menyinkronkan data tagihan OCI..."))

@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS settings (
 	// Idempotent migrations for existing databases
 	_, _ = s.db.Exec(`ALTER TABLE nodes ADD COLUMN compartment_ocid TEXT NOT NULL DEFAULT ''`)
 	_, _ = s.db.Exec(`ALTER TABLE nodes ADD COLUMN shape TEXT NOT NULL DEFAULT ''`)
+	_, _ = s.db.Exec(`ALTER TABLE alerts ADD COLUMN tg_msg_id INTEGER NOT NULL DEFAULT 0`)
 	return nil
 }
 
@@ -551,26 +552,82 @@ VALUES(?,?,?,?,?,?,?,?,'active',0)`,
 	}, true, nil
 }
 
-func (s *Store) MarkAlertNotified(id int64) error {
-	_, err := s.db.Exec(`UPDATE alerts SET notified=1 WHERE id=?`, id)
+func (s *Store) MarkAlertNotified(id int64, tgMsgID int64) error {
+	_, err := s.db.Exec(`UPDATE alerts SET notified=1, tg_msg_id=? WHERE id=?`, tgMsgID, id)
 	return err
 }
 
-func (s *Store) ResolveAlertByRule(ruleKey string) (bool, int64, error) {
+func (s *Store) GetAlertByID(id int64) (*protocol.AlertRecord, error) {
+	var a protocol.AlertRecord
+	var resAt sql.NullInt64
+	var notif int
+	err := s.db.QueryRow(`
+SELECT id, rule_key, ts, updated_ts, severity, node_id, source, title, detail, status, resolved_at, notified
+FROM alerts WHERE id=?`, id).Scan(
+		&a.ID, &a.RuleKey, &a.TS, &a.UpdatedTS, &a.Severity, &a.NodeID, &a.Source, &a.Title, &a.Detail, &a.Status, &resAt, &notif,
+	)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resAt.Valid {
+		v := resAt.Int64
+		a.ResolvedAt = &v
+	}
+	a.Notified = notif != 0
+	return &a, nil
+}
+
+func (s *Store) ResolveAlertByRule(ruleKey string) (bool, int64, int64, *protocol.AlertRecord, error) {
 	now := time.Now().Unix()
-	var startedTS int64
-	_ = s.db.QueryRow(`
-SELECT ts FROM alerts
+	var a protocol.AlertRecord
+	var tgMsgID int64
+	var notif int
+	err := s.db.QueryRow(`
+SELECT id, rule_key, ts, updated_ts, severity, node_id, source, title, detail, status, notified, COALESCE(tg_msg_id, 0)
+FROM alerts
 WHERE rule_key=? AND status IN ('active','acknowledged')
-ORDER BY id DESC LIMIT 1`, ruleKey).Scan(&startedTS)
+ORDER BY id DESC LIMIT 1`, ruleKey).Scan(
+		&a.ID, &a.RuleKey, &a.TS, &a.UpdatedTS, &a.Severity, &a.NodeID, &a.Source, &a.Title, &a.Detail, &a.Status, &notif, &tgMsgID,
+	)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return false, 0, 0, nil, nil
+		}
+		return false, 0, 0, nil, err
+	}
 	res, err := s.db.Exec(`
 UPDATE alerts SET status='resolved', resolved_at=?, updated_ts=?
 WHERE rule_key=? AND status IN ('active','acknowledged')`, now, now, ruleKey)
 	if err != nil {
-		return false, 0, err
+		return false, 0, 0, nil, err
 	}
 	n, _ := res.RowsAffected()
-	return n > 0, startedTS, nil
+	a.Status = "resolved"
+	a.UpdatedTS = now
+	a.ResolvedAt = &now
+	a.Notified = notif != 0
+	return n > 0, a.TS, tgMsgID, &a, nil
+}
+
+func (s *Store) ListActiveServiceAlertRules(nodeID string) ([]string, error) {
+	rows, err := s.db.Query(`
+SELECT rule_key FROM alerts
+WHERE node_id=? AND source='systemd' AND status IN ('active','acknowledged')`, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err == nil {
+			keys = append(keys, k)
+		}
+	}
+	return keys, rows.Err()
 }
 
 func (s *Store) AcknowledgeAlert(id int64) error {

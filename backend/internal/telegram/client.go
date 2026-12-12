@@ -366,6 +366,25 @@ func (c *Client) EditRichMessage(ctx context.Context, chatID string, messageID i
 	return err
 }
 
+// EditReplyMarkup updates only the inline keyboard of an existing Telegram message.
+func (c *Client) EditReplyMarkup(ctx context.Context, chatID string, messageID int64, markup *InlineKeyboardMarkup) error {
+	if chatID == "" {
+		chatID = c.chatID
+	}
+	payload := map[string]interface{}{
+		"chat_id":    chatID,
+		"message_id": messageID,
+	}
+	if markup != nil {
+		payload["reply_markup"] = markup
+	}
+	_, err := c.callJSON(ctx, c.http, "editMessageReplyMarkup", payload)
+	if err != nil && strings.Contains(err.Error(), "message is not modified") {
+		return nil
+	}
+	return err
+}
+
 // SendMessage sends a classic HTML fallback message.
 func (c *Client) SendMessage(ctx context.Context, chatID, htmlText string, markup *InlineKeyboardMarkup, silent bool) (int64, error) {
 	if chatID == "" {

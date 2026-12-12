@@ -379,16 +379,44 @@ func ConfirmOpKeyboard(op, nodeID string) *InlineKeyboardMarkup {
 	}
 }
 
-func AlertKeyboard(alertID int64, acked bool) *InlineKeyboardMarkup {
-	row1 := []InlineKeyboardButton{}
+func AlertKeyboard(alertID int64, acked bool, restartUnit string) *InlineKeyboardMarkup {
 	if !acked && alertID > 0 {
-		row1 = append(row1, InlineKeyboardButton{
-			Text:         L("✓ Acknowledge", "✓ Konfirmasi"),
-			Style:        "success",
-			CallbackData: fmt.Sprintf("ack:%d", alertID),
-		})
+		if restartUnit != "" {
+			shortUnit := truncateStr(strings.TrimSuffix(restartUnit, ".service"), 14)
+			row1 := []InlineKeyboardButton{
+				{
+					Text:         fmt.Sprintf("🔄 %s %s", L("Restart", "Mulai Ulang"), shortUnit),
+					Style:        "primary",
+					CallbackData: fmt.Sprintf("asvc:%d", alertID),
+				},
+				{
+					Text:         L("✓ Mark Handled", "✓ Tandai Ditangani"),
+					Style:        "success",
+					CallbackData: fmt.Sprintf("ack:%d", alertID),
+				},
+			}
+			row2 := []InlineKeyboardButton{{Text: L("📋 Overview", "📋 Panel Utama"), CallbackData: "deck:new"}}
+			if ma := miniAppButton(L("📱 Open Mini App", "📱 Buka Mini App"), false); ma != nil {
+				row2 = append(row2, *ma)
+			}
+			return &InlineKeyboardMarkup{InlineKeyboard: [][]InlineKeyboardButton{row1, row2}}
+		}
+		row1 := []InlineKeyboardButton{
+			{
+				Text:         L("✓ Mark Handled", "✓ Tandai Ditangani"),
+				Style:        "success",
+				CallbackData: fmt.Sprintf("ack:%d", alertID),
+			},
+			{Text: L("📋 Overview", "📋 Panel Utama"), CallbackData: "deck:new"},
+		}
+		row2 := []InlineKeyboardButton{{Text: L("📊 Visual Digest", "📊 Laporan Visual"), CallbackData: "chart:send:1h"}}
+		if ma := miniAppButton(L("📱 Open Mini App", "📱 Buka Mini App"), true); ma != nil {
+			row2 = append(row2, *ma)
+		}
+		return &InlineKeyboardMarkup{InlineKeyboard: [][]InlineKeyboardButton{row1, row2}}
 	}
-	row1 = append(row1, InlineKeyboardButton{Text: L("📋 Overview", "📋 Panel Utama"), CallbackData: "deck:new"})
+
+	row1 := []InlineKeyboardButton{{Text: L("📋 Overview", "📋 Panel Utama"), CallbackData: "deck:new"}}
 	row2 := []InlineKeyboardButton{{Text: L("📊 Visual Digest", "📊 Laporan Visual"), CallbackData: "chart:send:1h"}}
 	if ma := miniAppButton(L("📱 Open Mini App", "📱 Buka Mini App"), true); ma != nil {
 		row2 = append(row2, *ma)
@@ -1232,7 +1260,7 @@ func FormatRunbooks(snap FleetSnapshot, lastOutput string) string {
 	return sb.String()
 }
 
-func FormatAlertCard(rec protocol.AlertRecord, ackedBy string) string {
+func FormatAlertCard(rec protocol.AlertRecord, ackedBy, actionNote string) string {
 	c := GetConfig()
 	icon := "⚠️"
 	badge := L("SYSTEM WARNING", "PERINGATAN SISTEM")
@@ -1242,9 +1270,12 @@ func FormatAlertCard(rec protocol.AlertRecord, ackedBy string) string {
 		badge = L("CRITICAL ALERT", "PERINGATAN KRITIS")
 		sevLbl = L("CRITICAL", "KRITIS")
 	}
-	if ackedBy != "" {
+	if rec.Status == "resolved" {
+		icon = "✅"
+		badge = L("RESOLVED", "SUDAH TERATASI")
+	} else if ackedBy != "" {
 		icon = "☑️"
-		badge = L("ACKNOWLEDGED · ", "DIKONFIRMASI · ") + sevLbl
+		badge = L("HANDLED · ", "DITANGANI · ") + sevLbl
 	}
 	node := rec.NodeID
 	if node == "" {
@@ -1257,10 +1288,17 @@ func FormatAlertCard(rec protocol.AlertRecord, ackedBy string) string {
 	sb.WriteString(`<table bordered striped compact>`)
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td><code>%s</code></td><th>%s</th><td><code>%s</code></td></tr>`, L("Node", "Server"), EscapeHTML(node), L("Source", "Sumber"), EscapeHTML(rec.Source)))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td colspan="3"><code>%s</code></td></tr>`, L("Rule", "Aturan"), EscapeHTML(rec.RuleKey)))
+	if rec.Status == "resolved" && rec.ResolvedAt != nil && rec.TS > 0 {
+		dur := fmtDuration(time.Duration(*rec.ResolvedAt-rec.TS) * time.Second)
+		sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td colspan="3"><b>%s</b> (%s)</td></tr>`, L("Status", "Status"), L("Recovered automatically", "Pulih normal"), EscapeHTML(dur)))
+	}
 	if ackedBy != "" {
-		sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td colspan="3"><b>%s</b></td></tr>`, L("Acknowledged By", "Dikonfirmasi Oleh"), EscapeHTML(ackedBy)))
+		sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td colspan="3"><b>%s</b></td></tr>`, L("Handled By", "Ditangani Oleh"), EscapeHTML(ackedBy)))
 	}
 	sb.WriteString(`</table>`)
+	if actionNote != "" {
+		sb.WriteString(fmt.Sprintf(`<blockquote>%s</blockquote>`, EscapeHTML(actionNote)))
+	}
 	sb.WriteString(fmt.Sprintf(`<details open><summary>🔍 %s</summary><p>%s</p></details>`, L("Diagnostic Detail", "Detail Diagnostik"), EscapeHTML(rec.Detail)))
 	sb.WriteString(richTimeFooter())
 	return sb.String()
