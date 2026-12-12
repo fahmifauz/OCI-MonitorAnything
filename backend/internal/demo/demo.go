@@ -1,0 +1,394 @@
+package demo
+
+import (
+	"fmt"
+	"math"
+	"time"
+
+	"oci-monitor-anything/internal/protocol"
+	"oci-monitor-anything/internal/store"
+)
+
+type demoNodeSpec struct {
+	ID      string
+	Region  string
+	IP      string
+	Tenancy string
+	Comp    string
+	Inst    string
+	CPU     float64
+	RAM     float64
+	DiskPct float64
+	Egress  float64
+	Email   string
+}
+
+var demoSpecs = []demoNodeSpec{
+	{
+		ID:      "oci-us-west",
+		Region:  "us-phoenix-1",
+		IP:      "203.0.113.10",
+		Tenancy: "ocid1.tenancy.oc1..exampledemo0000000000000000000001",
+		Comp:    "ocid1.tenancy.oc1..exampledemo0000000000000000000001",
+		Inst:    "ocid1.instance.oc1.phx.exampledemo0000000000000001",
+		CPU:     22.4,
+		RAM:     31.2,
+		DiskPct: 18.6,
+		Egress:  142.8,
+		Email:   "ops-west@example.com",
+	},
+	{
+		ID:      "oci-eu-frankfurt",
+		Region:  "eu-frankfurt-1",
+		IP:      "203.0.113.20",
+		Tenancy: "ocid1.tenancy.oc1..exampledemo0000000000000000000002",
+		Comp:    "ocid1.tenancy.oc1..exampledemo0000000000000000000002",
+		Inst:    "ocid1.instance.oc1.eu-frankfurt-1.exampledemo00002",
+		CPU:     20.8,
+		RAM:     24.5,
+		DiskPct: 11.4,
+		Egress:  68.4,
+		Email:   "ops-eu@example.com",
+	},
+	{
+		ID:      "oci-ap-tokyo",
+		Region:  "ap-tokyo-1",
+		IP:      "203.0.113.30",
+		Tenancy: "ocid1.tenancy.oc1..exampledemo0000000000000000000003",
+		Comp:    "ocid1.tenancy.oc1..exampledemo0000000000000000000003",
+		Inst:    "ocid1.instance.oc1.ap-tokyo-1.exampledemo000000003",
+		CPU:     24.1,
+		RAM:     28.0,
+		DiskPct: 14.2,
+		Egress:  51.2,
+		Email:   "ops-ap@example.com",
+	},
+}
+
+// Seed populates realistic anonymized OCI telemetry, FinOps, probes, and audit entries into SQLite for `--demo`.
+func Seed(st *store.Store, nodeCount int) []protocol.NodeMeta {
+	if nodeCount < 1 {
+		nodeCount = 2
+	}
+	if nodeCount > len(demoSpecs) {
+		nodeCount = len(demoSpecs)
+	}
+	now := time.Now().Unix()
+	var metas []protocol.NodeMeta
+
+	for i := 0; i < nodeCount; i++ {
+		sp := demoSpecs[i]
+		meta := protocol.NodeMeta{
+			ID:              sp.ID,
+			Name:            sp.ID,
+			Region:          sp.Region,
+			TenancyOCID:     sp.Tenancy,
+			CompartmentOCID: sp.Comp,
+			InstanceOCID:    sp.Inst,
+			Shape:           "VM.Standard.A1.Flex",
+			PublicIP:        sp.IP,
+			OS:              "Ubuntu 24.04.2 LTS",
+			Kernel:          "6.8.0-1018-oracle",
+			Arch:            "arm64",
+			CPUModel:        "Neoverse-N1",
+			CPUCores:        4,
+			RAMTotalBytes:   24 * 1024 * 1024 * 1024,
+			SwapTotalBytes:  4 * 1024 * 1024 * 1024,
+			DiskTotalBytes:  200 * 1024 * 1024 * 1024,
+			AgentVersion:    "1.0.0-demo",
+		}
+		_ = st.UpsertNode(meta, now)
+		metas = append(metas, meta)
+
+		// 24h metric samples (every 5 minutes)
+		for step := 288; step >= 0; step-- {
+			ts := now - int64(step*300)
+			wave := math.Sin(float64(step)/9.0+float64(i)) * 4.5
+			spike := 0.0
+			if step%47 == 0 {
+				spike = 11.0
+			}
+			cpu := math.Max(15, math.Min(92, sp.CPU+wave+spike))
+			ram := math.Max(18, math.Min(80, sp.RAM+math.Cos(float64(step)/18.0)*2.1))
+			ramUsed := uint64(float64(meta.RAMTotalBytes) * ram / 100.0)
+			diskUsed := uint64(float64(meta.DiskTotalBytes) * sp.DiskPct / 100.0)
+			_ = st.InsertMetric(protocol.MetricSample{
+				NodeID:       sp.ID,
+				TS:           ts,
+				CPUPct:       math.Round(cpu*10) / 10,
+				CPUCoresPct:  []float64{cpu + 1.2, cpu - 0.8, cpu + 0.5, cpu - 0.9},
+				Load1:        math.Round((cpu/35.0)*100) / 100,
+				Load5:        math.Round((cpu/38.0)*100) / 100,
+				Load15:       math.Round((cpu/40.0)*100) / 100,
+				RAMUsed:      ramUsed,
+				RAMAvail:     meta.RAMTotalBytes - ramUsed,
+				RAMTotal:     meta.RAMTotalBytes,
+				RAMPct:       math.Round(ram*10) / 10,
+				SwapUsed:     0,
+				SwapTotal:    meta.SwapTotalBytes,
+				DiskUsed:     diskUsed,
+				DiskTotal:    meta.DiskTotalBytes,
+				DiskUsedPct:  sp.DiskPct,
+				DiskReadBPS:  (120 + math.Abs(wave)*30) * 1024,
+				DiskWriteBPS: (280 + math.Abs(wave)*45) * 1024,
+				NetRxBPS:     (65 + math.Abs(wave)*18) * 1024,
+				NetTxBPS:     (95 + math.Abs(wave)*25) * 1024,
+				TCPEstab:     64 + i*19 + int(math.Abs(wave)*3),
+				TCPListen:    14 + i*2,
+				UptimeSec:    int64(18*86400 + 6*3600 + i*14400),
+				ProcsTotal:   248 + i*31,
+				ProcsRunning: 2,
+			})
+		}
+
+		// 30-day zero-cost FinOps snapshot
+		series := make([]protocol.DailyCost, 0, 30)
+		today := time.Now().UTC()
+		for d := 29; d >= 0; d-- {
+			series = append(series, protocol.DailyCost{
+				Date: today.AddDate(0, 0, -d-1).Format("2006-01-02"),
+				Cost: 0,
+			})
+		}
+		cpuP95 := 23.4 + float64(i)*1.8
+		ramP95 := 31.8 - float64(i)*3.2
+		amt := 0.01
+		act := 0.0
+		fc := 0.0
+		_ = st.SaveFinOps(protocol.FinOpsSnapshot{
+			NodeID:         sp.ID,
+			TS:             now,
+			Region:         sp.Region,
+			Account:        "payg",
+			Currency:       "USD",
+			CostYesterday:  0,
+			CostMTD:        0,
+			CostSeries:     series,
+			IdleCPUP95:     &cpuP95,
+			IdleRAMP95:     &ramP95,
+			IdleSafe:       true,
+			OCPUUsed:       4,
+			OCPULimit:      4,
+			RAMGBUsed:      24,
+			RAMGBLimit:     24,
+			StorageUsedGB:  200,
+			StorageLimitGB: 200,
+			EgressUsedGB:   sp.Egress,
+			EgressLimitGB:  10240,
+			IAMConfigured:  true,
+			BudgetWritable: true,
+			Source:         "demo",
+			Status:         "ok",
+			Budgets: []protocol.BudgetItem{
+				{
+					Name:           "oci-monitor-anything-free-guard",
+					Amount:         &amt,
+					Actual:         &act,
+					Forecast:       &fc,
+					Currency:       "USD",
+					State:          "ACTIVE",
+					ResetPeriod:    "MONTHLY",
+					AlertRuleCount: 1,
+					AlertRules: []protocol.BudgetAlertRule{
+						{
+							Name:          "oci-monitor-anything-spend-alert",
+							Type:          "ACTUAL",
+							Threshold:     0.01,
+							ThresholdType: "ABSOLUTE",
+							Recipients:    sp.Email,
+							State:         "ACTIVE",
+						},
+					},
+				},
+			},
+			Sections: []protocol.FinOpsSection{
+				{
+					ID:      "a1_hours",
+					Title:   "A1 Compute Hours (MTD)",
+					Columns: []string{"Metric", "Used", "Projected", "Free Limit"},
+					Rows: []protocol.FinOpsSectionRow{
+						{
+							Cells:  []string{"OCPU-h", "1,120", "2,880", "3,000"},
+							Status: "ok",
+							Values: map[string]interface{}{"used": 1120, "projected": 2880, "limit": 3000},
+						},
+						{
+							Cells:  []string{"GB-h", "6,720", "17,280", "18,000"},
+							Status: "ok",
+							Values: map[string]interface{}{"used": 6720, "projected": 17280, "limit": 18000},
+						},
+					},
+				},
+			},
+		})
+	}
+
+	// Demo HTTPS probes
+	demoProbes := []struct {
+		Name, URL, Node, Cat string
+		TTFB                 int64
+		SSL                  int
+	}{
+		{"Control Plane", "https://monitor.example.com/api/healthz", metas[0].ID, "ops", 18, 84},
+		{"API Gateway", "https://api.example.com/health", metas[0].ID, "ai", 34, 72},
+		{"Web Portal", "https://app.example.com/", metas[0].ID, "app", 46, 65},
+		{"Edge Proxy", "https://edge.example.com/", metas[len(metas)-1].ID, "proxy", 52, 79},
+		{"Webhook Engine", "https://hooks.example.com/ping", metas[0].ID, "webhook", 61, 68},
+	}
+	for _, dp := range demoProbes {
+		id, err := st.CreateProbe(protocol.ProbeConfig{
+			Name:     dp.Name,
+			URL:      dp.URL,
+			NodeHint: dp.Node,
+			Category: dp.Cat,
+			Enabled:  true,
+		})
+		if err == nil {
+			ssl := dp.SSL
+			for k := 12; k >= 0; k-- {
+				_ = st.InsertProbeResult(protocol.ProbeResult{
+					ProbeID:     id,
+					TS:          now - int64(k*60),
+					StatusCode:  200,
+					OK:          true,
+					TTFBMs:      dp.TTFB + int64((k*7)%11),
+					SSLDaysLeft: &ssl,
+					SSLIssuer:   "Let's Encrypt R11",
+					TLSVersion:  "TLS 1.3",
+				})
+			}
+		}
+	}
+
+	_ = st.InsertAudit("admin", "203.0.113.5", "auth.login", "panel", "ok", "demo session started")
+	_ = st.InsertAudit("scheduler", "local", "ops.daily_briefing", "telegram", "ok", "08:00 daily report delivered")
+	_ = st.InsertAudit("admin", "203.0.113.5", "finops.budget", metas[0].ID, "ok", "guard $0.01 verified")
+	return metas
+}
+
+// BuildLiveSample creates realistic live cache entries for a demo node.
+func BuildLiveSample(meta protocol.NodeMeta, idx int, tick int) (protocol.MetricSample, []protocol.ProcessInfo, []protocol.ServiceInfo, protocol.SecuritySnapshot) {
+	wave := math.Sin(float64(tick)/4.0+float64(idx)) * 2.4
+	cpu := math.Round((21.5+float64(idx)*1.1+wave)*10) / 10
+	ram := math.Round((29.4-float64(idx)*4.2+wave*0.3)*10) / 10
+	ramUsed := uint64(float64(meta.RAMTotalBytes) * ram / 100.0)
+	diskPct := 18.6 - float64(idx)*6.5
+	diskUsed := uint64(float64(meta.DiskTotalBytes) * diskPct / 100.0)
+
+	m := protocol.MetricSample{
+		NodeID:       meta.ID,
+		TS:           time.Now().Unix(),
+		CPUPct:       cpu,
+		CPUCoresPct:  []float64{cpu + 1.0, cpu - 0.5, cpu + 0.4, cpu - 0.9},
+		Load1:        math.Round((cpu/32.0)*100) / 100,
+		Load5:        0.72,
+		Load15:       0.68,
+		RAMUsed:      ramUsed,
+		RAMAvail:     meta.RAMTotalBytes - ramUsed,
+		RAMTotal:     meta.RAMTotalBytes,
+		RAMPct:       ram,
+		SwapUsed:     0,
+		SwapTotal:    meta.SwapTotalBytes,
+		DiskUsed:     diskUsed,
+		DiskTotal:    meta.DiskTotalBytes,
+		DiskUsedPct:  math.Round(diskPct*10) / 10,
+		DiskReadBPS:  142 * 1024,
+		DiskWriteBPS: 318 * 1024,
+		NetRxBPS:     82 * 1024,
+		NetTxBPS:     128 * 1024,
+		TCPEstab:     78 + idx*14,
+		TCPListen:    14,
+		UptimeSec:    int64(18*86400 + 6*3600 + tick*3),
+		ProcsTotal:   264,
+		ProcsRunning: 2,
+	}
+
+	procs := []protocol.ProcessInfo{
+		{PID: 1042, Name: "dockerd", User: "root", Unit: "docker.service", CPUPct: 8.4, MemPct: 6.2, RSSBytes: 1520 * 1024 * 1024, State: "S"},
+		{PID: 1388, Name: "postgres", User: "postgres", Unit: "postgresql.service", CPUPct: 5.2, MemPct: 9.8, RSSBytes: 2410 * 1024 * 1024, State: "S"},
+		{PID: 1612, Name: "nginx", User: "www-data", Unit: "nginx.service", CPUPct: 2.1, MemPct: 1.4, RSSBytes: 340 * 1024 * 1024, State: "S"},
+		{PID: 1890, Name: "redis-server", User: "redis", Unit: "redis-server.service", CPUPct: 1.6, MemPct: 2.0, RSSBytes: 490 * 1024 * 1024, State: "S"},
+		{PID: 2104, Name: "oci-noc-hub", User: "root", Unit: "oci-monitor-anything-hub.service", CPUPct: 0.6, MemPct: 0.2, RSSBytes: 44 * 1024 * 1024, State: "S"},
+	}
+
+	svcs := []protocol.ServiceInfo{
+		{Unit: "nginx.service", DisplayName: "Nginx Web Server", ActiveState: "active", SubState: "running", LoadState: "loaded", MemoryBytes: 340 * 1024 * 1024, MainPID: 1612, UptimeSec: m.UptimeSec, CanControl: true},
+		{Unit: "docker.service", DisplayName: "Docker Engine", ActiveState: "active", SubState: "running", LoadState: "loaded", MemoryBytes: 1520 * 1024 * 1024, MainPID: 1042, UptimeSec: m.UptimeSec, CanControl: true},
+		{Unit: "postgresql.service", DisplayName: "PostgreSQL", ActiveState: "active", SubState: "running", LoadState: "loaded", MemoryBytes: 2410 * 1024 * 1024, MainPID: 1388, UptimeSec: m.UptimeSec, CanControl: true},
+		{Unit: "redis-server.service", DisplayName: "Redis", ActiveState: "active", SubState: "running", LoadState: "loaded", MemoryBytes: 490 * 1024 * 1024, MainPID: 1890, UptimeSec: m.UptimeSec, CanControl: true},
+		{Unit: "fail2ban.service", DisplayName: "Fail2Ban IPS", ActiveState: "active", SubState: "running", LoadState: "loaded", MemoryBytes: 28 * 1024 * 1024, MainPID: 912, UptimeSec: m.UptimeSec, CanControl: true},
+		{Unit: "oci-monitor-anything-agent.service", DisplayName: "OCI-MonitorAnything Agent", ActiveState: "active", SubState: "running", LoadState: "loaded", MemoryBytes: 24 * 1024 * 1024, MainPID: 2140, UptimeSec: m.UptimeSec, CanControl: false},
+	}
+
+	sec := protocol.SecuritySnapshot{
+		TS:             time.Now().Unix(),
+		ActiveSSH:      []protocol.SSHSession{},
+		FailedSSH24h:   14 + idx*9,
+		Fail2BanStatus: "active",
+		Fail2BanBanned: 3 + idx*2,
+		RebootRequired: false,
+		ListeningPorts: []protocol.PortInfo{
+			{Proto: "tcp", Address: "0.0.0.0", Port: "443", Process: "nginx"},
+			{Proto: "tcp", Address: "0.0.0.0", Port: "80", Process: "nginx"},
+			{Proto: "tcp", Address: "0.0.0.0", Port: "22", Process: "sshd"},
+			{Proto: "tcp", Address: "127.0.0.1", Port: "9105", Process: "oci-noc-hub"},
+			{Proto: "tcp", Address: "127.0.0.1", Port: "5432", Process: "postgres"},
+		},
+	}
+
+	return m, procs, svcs, sec
+}
+
+// DiskBreakdown returns realistic anonymized directory usage for `--demo`.
+func DiskBreakdown() []protocol.DiskDirEntry {
+	return []protocol.DiskDirEntry{
+		{Path: "/var/lib/docker", Bytes: 18 * 1024 * 1024 * 1024},
+		{Path: "/var/lib/postgresql", Bytes: 7 * 1024 * 1024 * 1024},
+		{Path: "/usr", Bytes: 4 * 1024 * 1024 * 1024},
+		{Path: "/var/log", Bytes: 580 * 1024 * 1024},
+		{Path: "/opt", Bytes: 420 * 1024 * 1024},
+	}
+}
+
+// Interconnect builds realistic demo interconnect snapshot for 1 or N nodes.
+func Interconnect(metas []protocol.NodeMeta) protocol.InterconnectSnapshot {
+	hubID, hubReg := "", ""
+	if len(metas) > 0 {
+		hubID = metas[0].ID
+		hubReg = metas[0].Region
+	}
+	ic := protocol.InterconnectSnapshot{
+		TS:           time.Now().Unix(),
+		HubNodeID:    hubID,
+		HubRegion:    hubReg,
+		OCIAPIRegion: hubReg,
+		CloudflareMs: 2.8,
+		OCIAPIMs:     4.2,
+		Peers:        []protocol.PeerLatency{},
+	}
+	for i := 1; i < len(metas); i++ {
+		base := 18.4 + float64(i-1)*24.0
+		if i == 1 {
+			base = 112.4
+		}
+		hist := make([]float64, 16)
+		for k := range hist {
+			hist[k] = math.Round((base+math.Sin(float64(k)/2.5)*1.8)*10) / 10
+		}
+		peer := protocol.PeerLatency{
+			NodeID:    metas[i].ID,
+			Region:    metas[i].Region,
+			Address:   fmt.Sprintf("%s:443", metas[i].PublicIP),
+			RTTMs:     base,
+			Reachable: true,
+			HistoryMs: hist,
+		}
+		ic.Peers = append(ic.Peers, peer)
+		if i == 1 {
+			ic.IDToSGMs = peer.RTTMs
+			ic.SGReachable = true
+			ic.HistorySGMs = peer.HistoryMs
+		}
+	}
+	return ic
+}

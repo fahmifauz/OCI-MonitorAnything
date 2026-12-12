@@ -1,0 +1,8 @@
+# OCI-MonitorAnything Caddy Auto-HTTPS Template
+# Caddy natively handles WebSockets, SSE streaming, HTTP/2, and automatic Let's Encrypt TLS.
+
+monitor.example.com {
+    reverse_proxy 127.0.0.1:9105 {
+        flush_interval -1
+    }
+}

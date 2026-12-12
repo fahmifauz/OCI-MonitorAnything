@@ -1,0 +1,807 @@
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  Activity,
+  ChevronRight,
+  Cloud,
+  Command,
+  Cpu,
+  Globe,
+  HardDrive,
+  Languages,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Moon,
+  Network,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PlusCircle,
+  Shield,
+  Sun,
+  Terminal,
+  Wrench,
+  X,
+} from 'lucide-react'
+import type { AppConfigPublic, NavTab, OverviewPayload } from './types'
+import { api } from './lib/api'
+import { fmtMoney } from './lib/format'
+import { I18nProvider, shortCity, useI18n } from './lib/i18n'
+import { getNavGroups, getNavMeta } from './lib/nav'
+import { LoginView } from './components/LoginView'
+import { CommandPalette } from './components/CommandPalette'
+import { AddNodeModal } from './components/AddNodeModal'
+import { PulseView } from './components/PulseView'
+import { AppsEdgeView } from './components/AppsEdgeView'
+import { NetworkMeshView } from './components/NetworkMeshView'
+import { ComputeView } from './components/ComputeView'
+import { ServicesView } from './components/ServicesView'
+import { StorageView } from './components/StorageView'
+import { FinOpsView } from './components/FinOpsView'
+import { RunbooksView } from './components/RunbooksView'
+import { SecurityAuditView } from './components/SecurityAuditView'
+
+function navIcon(id: NavTab, size = 'h-4 w-4'): React.ReactNode {
+  switch (id) {
+    case 'pulse':
+      return <Activity className={size} />
+    case 'endpoints':
+      return <Globe className={size} />
+    case 'network':
+      return <Network className={size} />
+    case 'compute':
+      return <Cpu className={size} />
+    case 'services':
+      return <Terminal className={size} />
+    case 'storage':
+      return <HardDrive className={size} />
+    case 'finops':
+      return <Cloud className={size} />
+    case 'runbooks':
+      return <Wrench className={size} />
+    case 'security':
+      return <Shield className={size} />
+  }
+}
+
+interface TelegramWebApp {
+  initData?: string
+  ready?: () => void
+  expand?: () => void
+  setHeaderColor?: (color: string) => void
+  setBackgroundColor?: (color: string) => void
+}
+
+function getTgWebApp(): TelegramWebApp | undefined {
+  return (window as unknown as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp
+}
+
+const MOBILE_PRIMARY_TABS: NavTab[] = ['pulse', 'endpoints', 'compute', 'finops']
+
+export default function App() {
+  const [appConfig, setAppConfig] = useState<AppConfigPublic | null>(null)
+
+  const refreshConfig = async () => {
+    try {
+      const cfg = await api.config()
+      setAppConfig(cfg)
+      if (cfg.app_name) {
+        document.title = cfg.app_name
+      }
+    } catch {
+      // ignore initial transient error
+    }
+  }
+
+  useEffect(() => {
+    refreshConfig()
+  }, [])
+
+  return (
+    <I18nProvider defaultLang={appConfig?.default_lang ?? 'en'}>
+      <AppShell appConfig={appConfig} onRefreshConfig={refreshConfig} />
+    </I18nProvider>
+  )
+}
+
+const AppShell: React.FC<{
+  appConfig: AppConfigPublic | null
+  onRefreshConfig: () => Promise<void>
+}> = ({ appConfig, onRefreshConfig }) => {
+  const { lang, setLang, L } = useI18n()
+
+  const [authState, setAuthState] = useState<'checking' | 'authed' | 'guest'>('checking')
+  const [tgConfigured, setTgConfigured] = useState(false)
+  const [tgEnabled, setTgEnabled] = useState(false)
+
+  const [tab, setTab] = useState<NavTab>('pulse')
+  const [selectedNodeId, setSelectedNodeId] = useState('')
+  const [computeTab, setComputeTab] = useState<string>('compare')
+  const [storageTab, setStorageTab] = useState<string>('compare')
+  const [selectedLogUnit, setSelectedLogUnit] = useState('')
+
+  const [collapsed, setCollapsed] = useState<boolean>(
+    () => localStorage.getItem('oci-noc-sidebar-collapsed') === '1'
+  )
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [addNodeOpen, setAddNodeOpen] = useState(false)
+
+  const [overview, setOverview] = useState<OverviewPayload | null>(null)
+  const [sseLive, setSseLive] = useState(false)
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [globalToast, setGlobalToast] = useState('')
+  const [digestBusy, setDigestBusy] = useState(false)
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
+    localStorage.getItem('oci-noc-theme') === 'light' ? 'light' : 'dark'
+  )
+
+  const sseRef = useRef<EventSource | null>(null)
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('light', theme === 'light')
+    root.classList.toggle('dark', theme !== 'light')
+    localStorage.setItem('oci-noc-theme', theme)
+    const wa = getTgWebApp()
+    if (wa?.initData) {
+      wa.setHeaderColor?.(theme === 'light' ? '#ffffff' : '#0a0d1a')
+      wa.setBackgroundColor?.(theme === 'light' ? '#f5f7fb' : '#070913')
+    }
+  }, [theme])
+
+  useEffect(() => {
+    localStorage.setItem('oci-noc-sidebar-collapsed', collapsed ? '1' : '0')
+  }, [collapsed])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdOpen((v) => !v)
+      } else if (e.key === 'Escape' && drawerOpen) {
+        setDrawerOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
+
+  const notify = (msg: string) => {
+    setGlobalToast(msg)
+    window.setTimeout(() => setGlobalToast((cur) => (cur === msg ? '' : cur)), 3600)
+  }
+
+  const navigate = (next: NavTab) => {
+    setTab(next)
+    setDrawerOpen(false)
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }
+
+  const openNodeModule = (target: 'compute' | 'services' | 'storage', nodeId: string, unit = '') => {
+    setSelectedNodeId(nodeId)
+    if (target === 'compute') setComputeTab(nodeId)
+    if (target === 'storage') setStorageTab(nodeId)
+    if (unit) setSelectedLogUnit(unit)
+    navigate(target)
+  }
+
+  const checkAuth = async (allowTelegramAuto = true) => {
+    const wa = getTgWebApp()
+    if (wa?.initData) {
+      wa.ready?.()
+      wa.expand?.()
+    }
+    try {
+      const me = await api.me()
+      if (me.authenticated) {
+        setTgConfigured(Boolean(me.telegram_configured))
+        setTgEnabled(Boolean(me.telegram_enabled))
+        setAuthState('authed')
+        return
+      }
+    } catch {
+      // not logged in via cookie yet
+    }
+    if (allowTelegramAuto && wa?.initData) {
+      try {
+        const res = await api.telegramAuth(wa.initData)
+        if (res.authenticated) {
+          setTgConfigured(Boolean(res.telegram_configured))
+          setTgEnabled(Boolean(res.telegram_enabled))
+          setAuthState('authed')
+          return
+        }
+      } catch {
+        // fallback to login screen
+      }
+    }
+    setAuthState('guest')
+  }
+
+  useEffect(() => {
+    checkAuth()
+    const onUnauth = () => {
+      sseRef.current?.close()
+      setOverview(null)
+      setAuthState('guest')
+    }
+    window.addEventListener('oci:unauthorized', onUnauth)
+    return () => window.removeEventListener('oci:unauthorized', onUnauth)
+  }, [])
+
+  const fetchOverview = async () => {
+    try {
+      const data = await api.overview()
+      setOverview(data)
+      if (data.nodes.length > 0 && !data.nodes.some((n) => n.id === selectedNodeId)) {
+        setSelectedNodeId(data.nodes[0].id)
+      }
+      if (data.nodes.length === 1) {
+        if (computeTab === 'compare') setComputeTab(data.nodes[0].id)
+        if (storageTab === 'compare') setStorageTab(data.nodes[0].id)
+      }
+    } catch {
+      // ignore transient
+    }
+  }
+
+  useEffect(() => {
+    if (authState !== 'authed') return
+    fetchOverview()
+    const es = new EventSource('/api/stream')
+    sseRef.current = es
+    es.addEventListener('overview', (evt) => {
+      try {
+        const payload = JSON.parse((evt as MessageEvent).data) as OverviewPayload
+        setOverview(payload)
+        setSseLive(true)
+        if (payload.nodes.length > 0) {
+          setSelectedNodeId((cur) => (cur && payload.nodes.some((n) => n.id === cur) ? cur : payload.nodes[0].id))
+        }
+      } catch {
+        // ignore
+      }
+    })
+    es.onopen = () => setSseLive(true)
+    es.onerror = () => setSseLive(false)
+    return () => {
+      es.close()
+      sseRef.current = null
+      setSseLive(false)
+    }
+  }, [authState])
+
+  const handleLogout = async () => {
+    sseRef.current?.close()
+    await api.logout().catch(() => {})
+    setOverview(null)
+    setAuthState('guest')
+  }
+
+  const handleRunGlobalAction = async (action: 'digest' | 'sync_all' | 'probe_all') => {
+    const botTag = appConfig?.bot_username ? ` (@${appConfig.bot_username})` : ''
+    if (action === 'digest') {
+      setDigestBusy(true)
+      try {
+        await api.sendTelegramDigest()
+        notify(
+          L(
+            `Fleet digest delivered to Telegram${botTag}.`,
+            `Laporan ringkasan armada berhasil dikirim ke Telegram${botTag}.`
+          )
+        )
+      } catch (err) {
+        notify(`${L('Delivery failed', 'Pengiriman laporan gagal')}: ${err instanceof Error ? err.message : 'error'}`)
+      } finally {
+        setDigestBusy(false)
+      }
+    } else if (action === 'sync_all') {
+      notify(L('Syncing OCI billing & quotas across all nodes...', 'Menyinkronkan data tagihan & kuota OCI di seluruh server...'))
+      try {
+        await api.syncAllFinOps()
+        await fetchOverview()
+        notify(L('OCI billing sync completed.', 'Sinkronisasi tagihan OCI selesai.'))
+      } catch (err) {
+        notify(`${L('Sync failed', 'Sinkronisasi gagal')}: ${err instanceof Error ? err.message : 'error'}`)
+      }
+    } else if (action === 'probe_all') {
+      notify(L('Checking all HTTPS endpoints & TLS certificates...', 'Menguji seluruh endpoint & sertifikat TLS...'))
+      try {
+        await api.runProbes()
+        await fetchOverview()
+        notify(L('Endpoint & SSL check completed.', 'Pengujian seluruh endpoint & sertifikat SSL selesai.'))
+      } catch (err) {
+        notify(`${L('Check failed', 'Pengujian gagal')}: ${err instanceof Error ? err.message : 'error'}`)
+      }
+    }
+  }
+
+  const appName = appConfig?.app_name || 'OCI-MonitorAnything'
+
+  if (authState === 'checking') {
+    return (
+      <div className="min-h-screen aurora-canvas flex items-center justify-center font-mono text-xs text-[var(--text-muted)]">
+        {L(`Connecting to ${appName}...`, `Menghubungkan ke ${appName}...`)}
+      </div>
+    )
+  }
+
+  if (authState === 'guest') {
+    return <LoginView appName={appName} demoMode={Boolean(appConfig?.demo_mode)} onSuccess={() => checkAuth(false)} />
+  }
+
+  const navGroups = getNavGroups(lang)
+  const meta = getNavMeta(tab, lang)
+  const activeAlerts = overview?.summary.alerts_active ?? 0
+  const nodesOnline = overview?.summary.nodes_online ?? 0
+  const nodesTotal = overview?.summary.nodes_total ?? 0
+  const probesHealthy = overview?.summary.probes_healthy ?? 0
+  const probesTotal = overview?.summary.probes_total ?? 0
+  const costMtd = overview?.summary.cost_mtd_total ?? 0
+  const currency = overview?.summary.currency ?? 'USD'
+
+  const peers = overview?.interconnect?.peers ?? []
+  const firstPeer = peers[0]
+  const sidebarLinkLabel = firstPeer
+    ? `${shortCity(overview?.interconnect?.hub_region, lang) || 'Hub'} ⇄ ${shortCity(firstPeer.region, lang) || firstPeer.node_id}`
+    : L('Edge RTT (CF)', 'RTT Edge (CF)')
+  const sidebarLinkVal = firstPeer
+    ? firstPeer.reachable
+      ? `${firstPeer.rtt_ms.toFixed(1)} ms`
+      : '—'
+    : overview?.interconnect?.cloudflare_ms
+    ? `${overview.interconnect.cloudflare_ms.toFixed(1)} ms`
+    : '—'
+
+  const isDrawerRouteActive = !MOBILE_PRIMARY_TABS.includes(tab)
+
+  const renderBadge = (id: NavTab) => {
+    if (id === 'security' && activeAlerts > 0) {
+      return (
+        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white">
+          {activeAlerts}
+        </span>
+      )
+    }
+    if (id === 'pulse' && overview) {
+      return (
+        <span className="text-[10.5px] font-mono text-emerald-400">
+          {nodesOnline}/{nodesTotal}
+        </span>
+      )
+    }
+    if (id === 'endpoints' && probesTotal > 0) {
+      const ok = probesHealthy === probesTotal
+      return (
+        <span className={`text-[10.5px] font-mono ${ok ? 'text-[var(--text-muted)]' : 'text-amber-400'}`}>
+          {probesHealthy}/{probesTotal}
+        </span>
+      )
+    }
+    return null
+  }
+
+  const renderSidebarNav = (isCompact: boolean) => (
+    <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
+      {navGroups.map((group, gi) => (
+        <div key={group.id} className="space-y-1">
+          {isCompact ? (
+            gi > 0 && <div className="mx-2 my-2 border-t border-[var(--border-subtle)]" />
+          ) : (
+            <div className="px-2.5 pb-1 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              {group.label}
+            </div>
+          )}
+
+          {group.items.map((item) => {
+            const active = tab === item.id
+            const badge = renderBadge(item.id)
+            return (
+              <button
+                key={item.id}
+                onClick={() => navigate(item.id)}
+                title={isCompact ? item.label : undefined}
+                className={`w-full rounded-xl text-xs font-medium flex items-center cursor-pointer transition-colors ${
+                  isCompact ? 'justify-center px-0 py-2.5' : 'justify-between gap-2.5 px-2.5 py-2'
+                } ${
+                  active
+                    ? 'nav-active-pill font-semibold'
+                    : 'border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover-row'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className={active ? 'text-cyan-400 shrink-0' : 'text-[var(--text-muted)] shrink-0'}>
+                    {navIcon(item.id, 'h-4 w-4')}
+                  </span>
+                  {!isCompact && <span className="truncate">{item.label}</span>}
+                </span>
+
+                {!isCompact && badge}
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </nav>
+  )
+
+  return (
+    <div className="min-h-screen aurora-canvas flex">
+      {/* 1. Desktop Collapsible Enterprise Sidebar */}
+      <aside
+        className={`hidden lg:flex flex-col shrink-0 aurora-sidebar sticky top-0 h-screen transition-[width] duration-150 ${
+          collapsed ? 'w-[68px]' : 'w-[244px]'
+        }`}
+      >
+        <div
+          className={`h-14 border-b border-[var(--border-subtle)] flex items-center shrink-0 ${
+            collapsed ? 'justify-center px-2' : 'justify-between px-4'
+          }`}
+        >
+          <button
+            onClick={() => navigate('pulse')}
+            className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+            title={appName}
+          >
+            <div className="h-7 w-7 rounded-lg aurora-btn-primary flex items-center justify-center text-xs font-bold shrink-0">
+              O
+            </div>
+            {!collapsed && (
+              <div className="leading-tight min-w-0">
+                <div className="text-[13.5px] font-bold tracking-tight text-[var(--text-primary)] truncate">
+                  {appName}
+                </div>
+                <div className="text-[9.5px] font-mono text-cyan-400 uppercase tracking-wider truncate">
+                  {L('Oracle Cloud Control Plane', 'Panel Kontrol Oracle Cloud')}
+                </div>
+              </div>
+            )}
+          </button>
+
+          {!collapsed && (
+            <button
+              onClick={() => setCollapsed(true)}
+              title={L('Collapse Sidebar', 'Perkecil Sidebar')}
+              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover-row cursor-pointer shrink-0"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {renderSidebarNav(collapsed)}
+
+        {/* Sidebar Footer: Add Server + Fleet Summary */}
+        <div className="p-2.5 border-t border-[var(--border-subtle)] shrink-0 space-y-2">
+          {collapsed ? (
+            <>
+              <button
+                onClick={() => setAddNodeOpen(true)}
+                title={L('Add Server', 'Tambah Server')}
+                className="w-full py-2 rounded-xl aurora-elevated flex items-center justify-center text-cyan-400 hover:text-cyan-300 cursor-pointer"
+              >
+                <PlusCircle className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setCollapsed(false)}
+                title={L('Expand Sidebar', 'Perluas Sidebar')}
+                className="w-full py-2 rounded-xl aurora-elevated flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setAddNodeOpen(true)}
+                className="w-full py-2 px-3 rounded-xl aurora-elevated hover:border-cyan-500/40 text-xs font-mono text-cyan-400 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <PlusCircle className="h-3.5 w-3.5" />
+                {L('Add Server', 'Tambah Server')}
+              </button>
+              <div className="aurora-elevated rounded-xl px-3 py-2.5 space-y-1 font-mono text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        nodesOnline === nodesTotal && nodesTotal > 0 ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                    {L('Fleet', 'Armada')} {nodesOnline}/{nodesTotal}
+                  </span>
+                  <span className="text-emerald-400">{fmtMoney(costMtd, currency)}</span>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                  <span className="truncate pr-2">{sidebarLinkLabel}</span>
+                  <span className="text-cyan-400 shrink-0">{sidebarLinkVal}</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
+
+      {/* 2. Mobile Slide-Over Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/65" onClick={() => setDrawerOpen(false)} />
+          <aside className="relative z-10 w-[276px] max-w-[85vw] h-full aurora-sidebar flex flex-col">
+            <div className="h-14 px-4 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-7 w-7 rounded-lg aurora-btn-primary flex items-center justify-center text-xs font-bold shrink-0">
+                  O
+                </div>
+                <div className="leading-tight min-w-0">
+                  <div className="text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
+                    {appName}
+                  </div>
+                  <div className="text-[9.5px] font-mono text-cyan-400 uppercase tracking-wider">
+                    {L('4 Groups · 9 Modules', '4 Grup · 9 Modul')}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setDrawerOpen(false)}
+                aria-label={L('Close menu', 'Tutup menu')}
+                className="p-1.5 rounded-lg aurora-elevated text-[var(--text-secondary)] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {renderSidebarNav(false)}
+
+            <div className="p-3 border-t border-[var(--border-subtle)] shrink-0 space-y-2">
+              <button
+                onClick={() => {
+                  setDrawerOpen(false)
+                  setAddNodeOpen(true)
+                }}
+                className="w-full py-2 px-3 rounded-xl aurora-elevated text-xs font-mono text-cyan-400 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <PlusCircle className="h-3.5 w-3.5" />
+                {L('Add Server', 'Tambah Server')}
+              </button>
+              <div className="aurora-elevated rounded-xl px-3 py-2.5 flex items-center justify-between font-mono text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  {L('Fleet', 'Armada')} {nodesOnline}/{nodesTotal}
+                </span>
+                <span className="text-emerald-400">{fmtMoney(costMtd, currency)}</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* 3. Right Content Column */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <header className="sticky top-0 z-20 h-14 bg-[var(--bg-sidebar)] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              onClick={() => setDrawerOpen(true)}
+              aria-label={L('Open navigation', 'Buka navigasi')}
+              className="lg:hidden h-8 w-8 rounded-lg aurora-elevated flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] truncate">
+                <span className="hidden sm:inline text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                  {meta.groupLabel}
+                </span>
+                <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+                <span className="truncate">{meta.label}</span>
+                {appConfig?.demo_mode && (
+                  <span className="ml-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                    DEMO
+                  </span>
+                )}
+              </div>
+              <div className="hidden xl:block text-[11px] text-[var(--text-muted)] truncate">
+                {meta.subtitle}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              onClick={() => setCmdOpen(true)}
+              className="h-8 px-2.5 rounded-lg aurora-elevated text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              title={L('Quick Command (Ctrl+K)', 'Pintasan Cepat (Ctrl+K)')}
+            >
+              <Command className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">⌘K</span>
+            </button>
+
+            <span className="h-8 px-2.5 rounded-lg aurora-elevated font-mono text-[11px] text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className={`h-1.5 w-1.5 rounded-full ${sseLive ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              {sseLive ? L('LIVE', 'AKTIF') : L('SYNC', 'SINKRON')}
+            </span>
+
+            <button
+              onClick={() => setLang(lang === 'en' ? 'id' : 'en')}
+              title={L('Switch language (EN / ID)', 'Ganti bahasa (ID / EN)')}
+              className="h-8 px-2 rounded-lg aurora-elevated text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-cyan-400 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Languages className="h-3.5 w-3.5 text-cyan-400" />
+              {lang.toUpperCase()}
+            </button>
+
+            <button
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              title={L('Toggle theme', 'Ubah tema')}
+              className="h-8 w-8 rounded-lg aurora-elevated flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+
+            <button
+              onClick={handleLogout}
+              title={L('Sign Out', 'Keluar')}
+              className="h-8 w-8 rounded-lg aurora-elevated flex items-center justify-center text-[var(--text-secondary)] hover:text-rose-400 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-6 pb-24 lg:pb-6">
+          {globalToast && (
+            <div className="mb-4 rounded-xl px-4 py-2.5 text-xs font-mono aurora-card border-cyan-500/35 text-cyan-300">
+              {globalToast}
+            </div>
+          )}
+
+          {!overview ? (
+            <div className="py-20 text-center font-mono text-xs text-[var(--text-muted)]">
+              {L('Loading Oracle Cloud Control Plane...', 'Memuat Panel Kontrol Oracle Cloud...')}
+            </div>
+          ) : tab === 'pulse' ? (
+            <PulseView
+              data={overview}
+              onOpenNode={(target, id) => openNodeModule(target, id)}
+              onNavigate={navigate}
+              onQuickDigest={() => handleRunGlobalAction('digest')}
+              onAddNode={() => setAddNodeOpen(true)}
+              digestBusy={digestBusy}
+            />
+          ) : tab === 'endpoints' ? (
+            <AppsEdgeView
+              nodes={overview.nodes}
+              probes={overview.probes}
+              onOpenLogs={(nodeId, unit) => openNodeModule('services', nodeId, unit)}
+              onUpdated={fetchOverview}
+            />
+          ) : tab === 'network' ? (
+            <NetworkMeshView
+              nodes={overview.nodes}
+              interconnect={overview.interconnect}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+              onOpenCompute={(id) => openNodeModule('compute', id)}
+            />
+          ) : tab === 'compute' ? (
+            <ComputeView
+              nodes={overview.nodes}
+              activeTab={computeTab}
+              onChangeTab={(next) => {
+                setComputeTab(next)
+                if (next !== 'compare') setSelectedNodeId(next)
+              }}
+              onOpenUnitLogs={(nodeId, unit) => openNodeModule('services', nodeId, unit)}
+            />
+          ) : tab === 'services' ? (
+            <ServicesView
+              nodes={overview.nodes}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+              initialUnit={selectedLogUnit}
+            />
+          ) : tab === 'storage' ? (
+            <StorageView
+              nodes={overview.nodes}
+              activeTab={storageTab}
+              onChangeTab={(next) => {
+                setStorageTab(next)
+                if (next !== 'compare') setSelectedNodeId(next)
+              }}
+            />
+          ) : tab === 'finops' ? (
+            <FinOpsView
+              nodes={overview.nodes}
+              appConfig={appConfig}
+              onRefreshed={async () => {
+                await fetchOverview()
+                await onRefreshConfig()
+              }}
+              onSyncAll={() => handleRunGlobalAction('sync_all')}
+            />
+          ) : tab === 'runbooks' ? (
+            <RunbooksView
+              nodes={overview.nodes}
+              botUsername={appConfig?.bot_username || ''}
+              telegramConfigured={tgConfigured}
+              telegramEnabled={tgEnabled}
+              onUpdated={fetchOverview}
+              onNotify={notify}
+              onOpenUnitLogs={(nodeId, unit) => openNodeModule('services', nodeId, unit)}
+            />
+          ) : (
+            <SecurityAuditView
+              nodes={overview.nodes}
+              alerts={overview.alerts}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+              onUpdated={fetchOverview}
+              onOpenNetwork={() => navigate('network')}
+            />
+          )}
+        </main>
+
+        <footer className="hidden lg:flex max-w-[1360px] w-full mx-auto px-6 py-3.5 border-t border-[var(--border-subtle)] items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+          <span>
+            {appName} · {L('Oracle Cloud Control Plane', 'Panel Kontrol Oracle Cloud')}
+          </span>
+          <button
+            onClick={() => setCmdOpen(true)}
+            className="hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            {L('Press ⌘K for Quick Commands', 'Tekan ⌘K untuk Pintasan Cepat')}
+          </button>
+        </footer>
+      </div>
+
+      {/* 4. Mobile Thumb-Friendly Bottom Dock */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-[var(--bg-sidebar)] border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-safe">
+        <div className="grid grid-cols-5 gap-1">
+          {MOBILE_PRIMARY_TABS.map((id) => {
+            const m = getNavMeta(id, lang)
+            const active = tab === id
+            return (
+              <button
+                key={id}
+                onClick={() => navigate(id)}
+                className={`py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
+                  active ? 'text-cyan-400 font-semibold' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {navIcon(id, 'h-4 w-4')}
+                <span className="truncate">{m.shortLabel}</span>
+              </button>
+            )
+          })}
+
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className={`relative py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
+              isDrawerRouteActive ? 'text-cyan-400 font-semibold' : 'text-[var(--text-muted)]'
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4" />
+            <span>Menu</span>
+            {isDrawerRouteActive && (
+              <span className="absolute top-1 right-4 h-1.5 w-1.5 rounded-full bg-cyan-400" />
+            )}
+            {activeAlerts > 0 && (
+              <span className="absolute top-0.5 right-3 h-2 w-2 rounded-full bg-rose-500" />
+            )}
+          </button>
+        </div>
+      </nav>
+
+      <CommandPalette
+        open={cmdOpen}
+        nodes={overview?.nodes ?? []}
+        botUsername={appConfig?.bot_username || ''}
+        onClose={() => setCmdOpen(false)}
+        onNavigate={navigate}
+        onOpenNode={(target, id) => openNodeModule(target, id)}
+        onRunAction={handleRunGlobalAction}
+      />
+
+      <AddNodeModal open={addNodeOpen} onClose={() => setAddNodeOpen(false)} />
+    </div>
+  )
+}

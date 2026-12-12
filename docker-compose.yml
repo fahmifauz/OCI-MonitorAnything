@@ -1,0 +1,45 @@
+# OCI-MonitorAnything Docker Compose
+#
+# Quick try (Demo Mode - zero OCI account needed):
+#   docker compose --profile demo up --build
+#
+# Hub Only (recommended when installing native systemd oci-noc-agent on OCI hosts):
+#   cp .env.hub.example hub.env && docker compose up -d hub
+#
+# Full All-in-One (Hub + Containerized Agent):
+#   Note: For full host systemd/journalctl/fail2ban inspection on OCI Linux VMs,
+#   installing the native 9MB agent via `scripts/install.sh --mode agent` is recommended.
+
+services:
+  hub:
+    build: .
+    container_name: oci-monitor-anything-hub
+    restart: unless-stopped
+    env_file:
+      - ./hub.env
+    environment:
+      HUB_BIND: "0.0.0.0:9105"
+      DB_PATH: "/var/lib/oci-monitor-anything/hub.db"
+    ports:
+      - "127.0.0.1:9105:9105"
+    volumes:
+      - hub_data:/var/lib/oci-monitor-anything
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:9105/api/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  demo:
+    build: .
+    profiles: ["demo"]
+    container_name: oci-monitor-anything-demo
+    command: ["--demo", "--demo-nodes", "2"]
+    environment:
+      HUB_BIND: "0.0.0.0:9105"
+      COOKIE_SECURE: "0"
+    ports:
+      - "9105:9105"
+
+volumes:
+  hub_data:

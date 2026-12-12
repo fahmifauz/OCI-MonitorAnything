@@ -1,0 +1,112 @@
+# OCI-MonitorAnything Nginx Reverse Proxy Template
+# Copy to /etc/nginx/sites-available/oci-monitor-anything.conf, replace
+# monitor.example.com and certificate paths, then run: nginx -t && systemctl reload nginx
+
+limit_req_zone $binary_remote_addr zone=ocinoc_login:5m rate=10r/m;
+
+map $http_upgrade $ocinoc_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+upstream oci_monitor_anything_hub {
+    server 127.0.0.1:9105;
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    server_name monitor.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name monitor.example.com;
+
+    gzip on;
+    gzip_min_length 512;
+    gzip_types text/plain text/css application/json application/javascript image/svg+xml;
+
+    ssl_certificate     /etc/letsencrypt/live/monitor.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/monitor.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:ocinoc_ssl:5m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    server_tokens off;
+    client_max_body_size 1m;
+
+    access_log /var/log/nginx/oci-monitor-anything-access.log;
+    error_log  /var/log/nginx/oci-monitor-anything-error.log warn;
+
+    # Long-lived WebSocket tunnel for remote agents
+    location = /api/agent/ws {
+        proxy_pass http://oci_monitor_anything_hub;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $ocinoc_connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    # Live Server-Sent Events (SSE) stream to Web UI sessions
+    location = /api/stream {
+        proxy_pass http://oci_monitor_anything_hub;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        chunked_transfer_encoding on;
+    }
+
+    # Brute-force rate-limited login endpoint
+    location = /api/auth/login {
+        limit_req zone=ocinoc_login burst=6 nodelay;
+        limit_req_status 429;
+        proxy_pass http://oci_monitor_anything_hub;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # OCI FinOps API sync & RPC calls can take up to 120s
+    location /api/ {
+        proxy_pass http://oci_monitor_anything_hub;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 130s;
+    }
+
+    # Embedded SPA Frontend
+    location / {
+        proxy_pass http://oci_monitor_anything_hub;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

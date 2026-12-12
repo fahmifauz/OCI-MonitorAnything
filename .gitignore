@@ -1,0 +1,41 @@
+# Compiled binaries & build artifacts
+bin/
+*.exe
+*.out
+*.test
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# Embedded frontend dist (rebuilt at build time; keep .gitkeep for go:embed)
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/.gitkeep
+
+# Runtime databases & WAL files
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Environment & secret files (keep *.example templates)
+.env
+.env.*
+*.env
+!.env.hub.example
+!.env.agent.example
+*.pem
+*.key
+*.crt
+password
+secrets/
+
+# Logs, OS & editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.goarch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            goarch: amd64
+          - runner: ubuntu-24.04-arm
+            goarch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: backend/go.sum
+
+      - name: Build & embed frontend
+        run: |
+          cd frontend
+          npm ci --no-audit --no-fund
+          npm run build
+          cd ..
+          rm -rf backend/internal/webui/dist/*
+          cp -r frontend/dist/* backend/internal/webui/dist/
+          touch backend/internal/webui/dist/.gitkeep
+
+      - name: Build Hub & Agent for linux/${{ matrix.goarch }}
+        working-directory: backend
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p ../dist
+          CGO_ENABLED=1 go build -ldflags="-s -w -X main.version=${VERSION}" -o ../dist/oci-noc-hub ./cmd/hub
+          CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${VERSION}" -o ../dist/oci-noc-agent ./cmd/agent
+          cd ../dist
+          tar -czf oci-noc-hub_linux_${{ matrix.goarch }}.tar.gz oci-noc-hub
+          tar -czf oci-noc-agent_linux_${{ matrix.goarch }}.tar.gz oci-noc-agent
+          rm -f oci-noc-hub oci-noc-agent
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.goarch }}
+          path: dist/*.tar.gz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: release-files
+        run: sha256sum *.tar.gz > checksums.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-files/*.tar.gz
+            release-files/checksums.txt

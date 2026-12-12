@@ -1,0 +1,128 @@
+import React, { useState } from 'react'
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-react'
+import { api } from '../lib/api'
+import { useI18n } from '../lib/i18n'
+
+export const LoginView: React.FC<{
+  appName?: string
+  demoMode?: boolean
+  onSuccess: (username: string) => void
+}> = ({ appName = 'OCI-MonitorAnything', demoMode = false, onSuccess }) => {
+  const { L } = useI18n()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const res = await api.login(username.trim(), password)
+      onSuccess(res.username)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : L('Authentication failed', 'Autentikasi gagal'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen aurora-canvas flex items-center justify-center px-5 py-10">
+      <div className="w-full max-w-[390px] space-y-5">
+        <div className="flex items-center gap-3.5 px-0.5">
+          <div className="h-11 w-11 rounded-xl aurora-btn-primary flex items-center justify-center text-base font-bold shrink-0">
+            O
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] leading-tight truncate">
+              {appName}
+            </h1>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              {L('Sign in to Oracle Cloud Control Plane', 'Masuk ke Panel Kontrol Oracle Cloud')}
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="aurora-card rounded-2xl p-6 space-y-4">
+          {demoMode && (
+            <div className="rounded-xl px-3 py-2 text-xs font-mono bg-amber-500/10 border border-amber-500/25 text-amber-300">
+              {L('Demo mode active — credentials: admin / demo', 'Mode demo aktif — login: admin / demo')}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-[var(--text-secondary)] block">
+              {L('Username', 'Nama Pengguna')}
+            </label>
+            <div className="relative">
+              <User className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                autoFocus
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder={L('Enter username', 'Masukkan nama pengguna')}
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-mono aurora-elevated text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-cyan-500"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-[var(--text-secondary)] block">
+              {L('Password', 'Kata Sandi')}
+            </label>
+            <div className="relative">
+              <Lock className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type={showPass ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={L('Enter password', 'Masukkan kata sandi')}
+                className="w-full pl-10 pr-10 py-2.5 rounded-xl text-sm font-mono aurora-elevated text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-cyan-500"
+                required
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowPass((v) => !v)}
+                aria-label={showPass ? L('Hide password', 'Sembunyikan kata sandi') : L('Show password', 'Tampilkan kata sandi')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 rounded-xl aurora-btn-primary text-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer mt-1"
+          >
+            {loading ? L('Verifying...', 'Memverifikasi...') : L('Sign In', 'Masuk')}
+            {!loading && <ArrowRight className="h-4 w-4" />}
+          </button>
+        </form>
+
+        <div className="flex items-center gap-1.5 px-1 text-[11px] font-mono text-[var(--text-muted)]">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+          <span>{L('Encrypted Session · Rate-Limited', 'Sesi Terenkripsi · Pembatasan Akses Aktif')}</span>
+        </div>
+      </div>
+    </div>
+  )
+}

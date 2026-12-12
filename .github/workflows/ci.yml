@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: backend/go.sum
+
+      - name: Typecheck & build React frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Embed frontend into Go backend
+        run: |
+          rm -rf backend/internal/webui/dist/*
+          cp -r frontend/dist/* backend/internal/webui/dist/
+          touch backend/internal/webui/dist/.gitkeep
+
+      - name: Go vet & tests
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build Hub & Agent binaries
+        working-directory: backend
+        run: |
+          CGO_ENABLED=1 go build -ldflags="-s -w" -o ../bin/oci-noc-hub ./cmd/hub
+          CGO_ENABLED=0 go build -ldflags="-s -w" -o ../bin/oci-noc-agent ./cmd/agent
+
+      - name: Smoke test --demo mode
+        run: |
+          HUB_BIND=127.0.0.1:19105 COOKIE_SECURE=0 ./bin/oci-noc-hub --demo --demo-nodes 2 &
+          HUB_PID=$!
+          sleep 2
+          curl -fsS http://127.0.0.1:19105/api/healthz | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:19105/api/config | grep -q '"demo_mode":true'
+          kill $HUB_PID || true
+
+      - name: Validate install.sh syntax
+        run: bash -n scripts/install.sh
