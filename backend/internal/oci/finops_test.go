@@ -4,22 +4,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oracle/oci-go-sdk/v65/budget"
+
 	"oci-monitor-anything/internal/protocol"
 )
 
 func TestResolveAccountTier(t *testing.T) {
 	cases := []struct {
-		name        string
-		manual      string
-		limOCPU     int64
-		limRAM      int64
-		regions     int
-		ocpuUsed    float64
-		ramUsed     float64
-		costMTD     float64
-		costYest    float64
-		wantTier    string
-		wantSource  string
+		name       string
+		manual     string
+		limOCPU    int64
+		limRAM     int64
+		regions    int
+		ocpuUsed   float64
+		ramUsed    float64
+		costMTD    float64
+		costYest   float64
+		wantTier   string
+		wantSource string
 	}{
 		{"manual free", "free", 80, 512, 2, 4, 24, 0, 0, "free", "manual"},
 		{"manual free_tier alias", "free_tier", 80, 512, 2, 4, 24, 0, 0, "free", "manual"},
@@ -121,5 +123,25 @@ func TestBuildA1HoursSectionProjectionPrecision(t *testing.T) {
 	// 1440 / 15 * 31 = 2976
 	if got := secFallback.Rows[0].Values["projected"].(float64); got != 2976 {
 		t.Fatalf("fallback OCPU projected = %.0f, want 2976", got)
+	}
+}
+
+func TestPickOwnedBudgetNeverAdoptsForeignBudget(t *testing.T) {
+	str := func(s string) *string { return &s }
+	foreign := []budget.BudgetSummary{
+		{DisplayName: str("team-prod-budget")},
+		{DisplayName: str("monthly-cap")},
+	}
+	if got := pickOwnedBudget(foreign, DefaultBudgetName); got != nil {
+		t.Fatalf("foreign budgets must not be adopted, got %v", *got.DisplayName)
+	}
+	mixed := append(foreign, budget.BudgetSummary{DisplayName: str(DefaultBudgetName)})
+	got := pickOwnedBudget(mixed, "custom-guard")
+	if got == nil || *got.DisplayName != DefaultBudgetName {
+		t.Fatalf("owned default budget must be picked, got %+v", got)
+	}
+	legacy := []budget.BudgetSummary{{DisplayName: str("always-free-guard")}}
+	if pickOwnedBudget(legacy, DefaultBudgetName) == nil {
+		t.Fatal("legacy guard name must still be recognized as owned")
 	}
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   ChevronRight,
@@ -32,14 +32,14 @@ import { CommandPalette } from './components/CommandPalette'
 import { AddNodeModal } from './components/AddNodeModal'
 import { BrandMark } from './components/BrandMark'
 import { PulseView } from './components/PulseView'
-import { AppsEdgeView } from './components/AppsEdgeView'
-import { NetworkMeshView } from './components/NetworkMeshView'
-import { ComputeView } from './components/ComputeView'
-import { ServicesView } from './components/ServicesView'
-import { StorageView } from './components/StorageView'
-import { FinOpsView } from './components/FinOpsView'
-import { RunbooksView } from './components/RunbooksView'
-import { SecurityAuditView } from './components/SecurityAuditView'
+const AppsEdgeView = lazy(() => import('./components/AppsEdgeView').then((m) => ({ default: m.AppsEdgeView })))
+const NetworkMeshView = lazy(() => import('./components/NetworkMeshView').then((m) => ({ default: m.NetworkMeshView })))
+const ComputeView = lazy(() => import('./components/ComputeView').then((m) => ({ default: m.ComputeView })))
+const ServicesView = lazy(() => import('./components/ServicesView').then((m) => ({ default: m.ServicesView })))
+const StorageView = lazy(() => import('./components/StorageView').then((m) => ({ default: m.StorageView })))
+const FinOpsView = lazy(() => import('./components/FinOpsView').then((m) => ({ default: m.FinOpsView })))
+const RunbooksView = lazy(() => import('./components/RunbooksView').then((m) => ({ default: m.RunbooksView })))
+const SecurityAuditView = lazy(() => import('./components/SecurityAuditView').then((m) => ({ default: m.SecurityAuditView })))
 
 function navIcon(id: NavTab, size = 'h-4 w-4'): React.ReactNode {
   switch (id) {
@@ -695,6 +695,13 @@ const AppShell: React.FC<{
             </div>
           )}
 
+          <Suspense
+            fallback={
+              <div className="py-20 text-center font-mono text-xs text-[var(--text-muted)]">
+                {L('Loading module...', 'Memuat modul...')}
+              </div>
+            }
+          >
           {!overview ? (
             <div className="py-20 text-center font-mono text-xs text-[var(--text-muted)]">
               {L('Loading Oracle Cloud Control Plane...', 'Memuat Panel Kontrol Oracle Cloud...')}
@@ -779,6 +786,7 @@ const AppShell: React.FC<{
               onOpenNetwork={() => navigate('network')}
             />
           )}
+          </Suspense>
         </main>
 
         <footer className="hidden lg:flex max-w-[1360px] w-full mx-auto px-6 py-3.5 border-t border-[var(--border-subtle)] items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">

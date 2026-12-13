@@ -141,8 +141,8 @@ func main() {
 		if cfg.PanelPassword == "" {
 			log.Fatal("PANEL_PASSWORD or PANEL_PASSWORD_FILE must be set")
 		}
-		if cfg.AgentToken == "" {
-			log.Fatal("AGENT_TOKEN is required")
+		if cfg.AgentToken == "" && len(cfg.AgentTokens) == 0 {
+			log.Fatal("AGENT_TOKEN or AGENT_TOKENS is required")
 		}
 	}
 
@@ -329,9 +329,23 @@ func (h *Hub) startDemoTicker(ctx context.Context, metas []protocol.NodeMeta) {
 
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "same-origin")
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		// CSP replaces X-Frame-Options: DENY would break the Telegram Mini
+		// App, so frame-ancestors allows Telegram Web only.
+		h.Set("Content-Security-Policy",
+			"default-src 'self'; "+
+				"script-src 'self' https://telegram.org; "+
+				"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "+
+				"font-src 'self' data: https://fonts.gstatic.com; "+
+				"img-src 'self' data: blob:; "+
+				"connect-src 'self' https://telegram.org; "+
+				"frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; "+
+				"base-uri 'self'; form-action 'self'; object-src 'none'")
+		if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -587,6 +601,9 @@ func (h *Hub) handleAgentCommand(w http.ResponseWriter, r *http.Request, user st
 		wsURL = scheme + r.Host + "/api/agent/ws"
 	}
 	token := h.cfg.AgentToken
+	if token == "" {
+		token = "<per-node-token>"
+	}
 	if h.cfg.DemoMode {
 		token = "DEMO_TOKEN_REDACTED"
 	}
@@ -698,14 +715,20 @@ func (h *Hub) handleTelegramAuth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Hub) handleAgentWS(w http.ResponseWriter, r *http.Request) {
-	authHdr := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if subtle.ConstantTimeCompare([]byte(authHdr), []byte(h.cfg.AgentToken)) != 1 {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
 	nodeID := strings.TrimSpace(r.Header.Get("X-Node-ID"))
 	if nodeID == "" {
 		http.Error(w, "missing X-Node-ID", http.StatusBadRequest)
+		return
+	}
+	// A per-node token, when configured for this node, is the only token
+	// accepted for it; other nodes fall back to the shared AGENT_TOKEN.
+	expected := h.cfg.AgentToken
+	if perNode, ok := h.cfg.AgentTokens[nodeID]; ok {
+		expected = perNode
+	}
+	authHdr := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if expected == "" || subtle.ConstantTimeCompare([]byte(authHdr), []byte(expected)) != 1 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	conn, err := upgrader.Upgrade(w, r, nil)

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -37,22 +38,45 @@ func NewManager(st *store.Store, username, password string, cookieSecure bool) *
 	}
 }
 
+// ClientIP returns the client address used for rate limiting and audit logs.
+//
+// Forwarded headers (CF-Connecting-IP, X-Forwarded-For, X-Real-IP) are only
+// trusted when the immediate peer is loopback/private/link-local, i.e. a
+// local reverse proxy or tunnel, or when TRUST_PROXY_HEADERS=1 is set
+// explicitly. Otherwise any direct client could spoof a fresh IP per login
+// attempt and defeat the rate limit.
 func ClientIP(r *http.Request) string {
-	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
-		return cf
+	remote := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		remote = host
 	}
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
+	if trustForwardedHeaders(remote) {
+		if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
+			return cf
+		}
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			parts := strings.Split(xff, ",")
+			return strings.TrimSpace(parts[0])
+		}
+		if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+			return xri
+		}
 	}
-	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
-		return xri
+	return remote
+}
+
+func trustForwardedHeaders(remote string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TRUST_PROXY_HEADERS"))) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
+	ip := net.ParseIP(strings.TrimSpace(remote))
+	if ip == nil {
+		return false
 	}
-	return r.RemoteAddr
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
 }
 
 func (m *Manager) CheckRateLimit(ip string) bool {
@@ -66,7 +90,27 @@ func (m *Manager) CheckRateLimit(ip string) bool {
 			recent = append(recent, ts)
 		}
 	}
-	m.attempts[ip] = recent
+	if len(recent) == 0 {
+		delete(m.attempts, ip)
+	} else {
+		m.attempts[ip] = recent
+	}
+	// Bound memory: sweep expired entries when many distinct IPs show up.
+	if len(m.attempts) > 1024 {
+		for other, stamps := range m.attempts {
+			kept := stamps[:0]
+			for _, ts := range stamps {
+				if ts.After(cutoff) {
+					kept = append(kept, ts)
+				}
+			}
+			if len(kept) == 0 {
+				delete(m.attempts, other)
+			} else {
+				m.attempts[other] = kept
+			}
+		}
+	}
 	return len(recent) < 12
 }
 
