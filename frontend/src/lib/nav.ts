@@ -33,7 +33,7 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           shortLabel: L('Overview', 'Ringkasan'),
           subtitle: L(
             'Fleet health score, server status, and recent activity',
-            'Skor kesehatan armada, status server, dan aktivitas terkini'
+            'Skor kesehatan, status server, dan aktivitas terkini'
           ),
         },
         {
@@ -44,7 +44,7 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           shortLabel: L('Endpoints', 'Endpoint'),
           subtitle: L(
             'HTTPS endpoint latency (TTFB), uptime history, and TLS certificate expiry',
-            'Latensi endpoint HTTPS (TTFB), ketersediaan 24 jam, dan masa berlaku sertifikat TLS'
+            'Latensi endpoint HTTPS (TTFB), uptime 24 jam, dan masa berlaku sertifikat TLS'
           ),
         },
         {
@@ -72,7 +72,7 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           shortLabel: L('Compute', 'Komputasi'),
           subtitle: L(
             'CPU & memory telemetry, per-core load, and active processes',
-            'Telemetri CPU & memori, beban per-core, dan daftar proses aktif'
+            'Telemetri CPU & memori, load per-core, dan daftar proses aktif'
           ),
         },
         {
@@ -111,7 +111,7 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           shortLabel: L('FinOps', 'Tagihan'),
           subtitle: L(
             '30-day OCI billing history, monthly free quotas, 7d idle protection, and email budget guards',
-            'Riwayat tagihan OCI 30 hari, kuota bulanan, proteksi idle 7 hari, dan pengaman biaya email'
+            'Riwayat tagihan OCI 30 hari, kuota bulanan, proteksi idle 7 hari, dan batas biaya email'
           ),
         },
       ],
@@ -128,7 +128,7 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           shortLabel: L('Controls', 'Kontrol'),
           subtitle: L(
             'One-click server controls, live execution console, and core daemon status',
-            'Kontrol server satu klik, konsol hasil eksekusi, dan status daemon utama'
+            'Kontrol server satu klik, konsol eksekusi, dan status layanan inti'
           ),
         },
         {
@@ -139,7 +139,7 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           shortLabel: L('Security', 'Keamanan'),
           subtitle: L(
             'Automated alerting rules, SSH & Fail2ban posture, and operator audit log',
-            'Aturan peringatan otomatis, keamanan SSH & Fail2ban, serta riwayat audit operator'
+            'Peringatan sistem, keamanan SSH & Fail2ban, serta riwayat audit operator'
           ),
         },
       ],

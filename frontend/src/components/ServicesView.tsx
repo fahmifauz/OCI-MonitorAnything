@@ -290,7 +290,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                           e.stopPropagation()
                           setConfirmSvc(svc)
                         }}
-                        title={L(`Restart ${svc.unit}`, `Mulai ulang ${svc.unit}`)}
+                        title={L(`Restart ${svc.unit}`, `Restart ${svc.unit}`)}
                         className="p-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 cursor-pointer"
                       >
                         <RotateCw className="h-3.5 w-3.5" />
@@ -318,8 +318,8 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                 {(
                   [
                     ['all', L('All', 'Semua')],
-                    ['warn', L('Warn+', 'Peringatan+')],
-                    ['error', L('Error', 'Galat')],
+                    ['warn', L('Warn+', 'Warn+')],
+                    ['error', L('Error', 'Error')],
                   ] as const
                 ).map(([lv, lbl]) => (
                   <button
@@ -432,7 +432,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">
-                  {L('Confirm Service Restart', 'Konfirmasi Mulai Ulang Layanan')}
+                  {L('Confirm Service Restart', 'Konfirmasi Restart Layanan')}
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
                   {L(
@@ -469,7 +469,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                 disabled={busy}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-50 cursor-pointer"
               >
-                {busy ? L('Restarting...', 'Memproses...') : L('Restart Now', 'Mulai Ulang Sekarang')}
+                {busy ? L('Restarting...', 'Memproses...') : L('Restart Now', 'Restart Sekarang')}
               </button>
             </div>
           </div>

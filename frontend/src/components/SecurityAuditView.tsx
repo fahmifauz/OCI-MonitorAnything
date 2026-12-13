@@ -9,6 +9,7 @@ import {
   Search,
   Shield,
   ShieldAlert,
+  Trash2,
   Users,
 } from 'lucide-react'
 import type { AlertRecord, AuditRecord, OverviewNode } from '../types'
@@ -43,7 +44,8 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
   const secNode = nodes.find((n) => n.id === activeId) || nodes[0]
   const sec = secNode?.live?.security
 
-  const [alertFilter, setAlertFilter] = useState<'all' | 'active' | 'resolved'>('all')
+  const [alertFilter, setAlertFilter] = useState<'active' | 'resolved' | 'all'>('active')
+  const [clearingResolved, setClearingResolved] = useState(false)
   const [audit, setAudit] = useState<AuditRecord[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
   const [auditSearch, setAuditSearch] = useState('')
@@ -68,7 +70,19 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
   const totalFailedSSH = nodes.reduce((acc, n) => acc + (n.live?.security?.failed_ssh_24h ?? 0), 0)
   const totalBanned = nodes.reduce((acc, n) => acc + (n.live?.security?.fail2ban_banned ?? 0), 0)
   const activeIncidents = alerts.filter((a) => a.status !== 'resolved').length
+  const resolvedCount = alerts.length - activeIncidents
   const anyReboot = nodes.some((n) => n.live?.security?.reboot_required)
+
+  const handleClearResolved = async () => {
+    setClearingResolved(true)
+    try {
+      await api.clearResolvedAlerts()
+      onUpdated()
+      loadAudit()
+    } finally {
+      setClearingResolved(false)
+    }
+  }
 
   const filteredAlerts = useMemo(
     () =>
@@ -155,35 +169,49 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-              <Bell className="h-4 w-4 text-amber-400" />
-              {L('Alerts & Guardrail Rules', 'Peringatan & Aturan Otomatis')}
+              <Bell className="h-4 w-4 text-sky-400" />
+              {L('System Alerts', 'Peringatan Sistem')}
             </h3>
             <p className="text-xs font-mono text-[var(--text-muted)] mt-0.5">
               {L(
-                'Automated rules: Spend >$0 · Node Offline · RAM/Disk · Service Down · SSL ≤14d · Idle <20%',
-                'Aturan otomatis: Biaya >$0 · Server Terputus · RAM/Disk · Layanan Mati · SSL ≤14 hr · Idle <20%'
+                'Monitored: Spend >$0 · Node Offline · RAM/Disk · Service Down · SSL ≤14d · Idle <20%',
+                'Dipantau: Biaya >$0 · Server Offline · RAM/Disk · Layanan Mati · SSL ≤14 hr · Idle <20%'
               )}
             </p>
           </div>
 
-          <div className="inline-flex p-0.5 rounded-lg aurora-elevated text-[11px] font-mono">
-            {(
-              [
-                ['all', `${L('All', 'Semua')} (${alerts.length})`],
-                ['active', `${L('Active', 'Aktif')} (${activeIncidents})`],
-                ['resolved', L('Resolved', 'Teratasi')],
-              ] as const
-            ).map(([k, lbl]) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex p-0.5 rounded-lg aurora-elevated text-[11px] font-mono">
+              {(
+                [
+                  ['active', `${L('Active', 'Aktif')} (${activeIncidents})`],
+                  ['resolved', `${L('Resolved', 'Teratasi')} (${resolvedCount})`],
+                  ['all', `${L('All', 'Semua')} (${alerts.length})`],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  onClick={() => setAlertFilter(k)}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer whitespace-nowrap ${
+                    alertFilter === k ? 'subtab-active' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            {resolvedCount > 0 && (
               <button
-                key={k}
-                onClick={() => setAlertFilter(k)}
-                className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                  alertFilter === k ? 'subtab-active' : 'text-[var(--text-secondary)]'
-                }`}
+                onClick={handleClearResolved}
+                disabled={clearingResolved}
+                title={L('Clear resolved alert history', 'Bersihkan riwayat peringatan yang sudah teratasi')}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-mono aurora-elevated text-[var(--text-muted)] hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
               >
-                {lbl}
+                <Trash2 className="h-3 w-3" />
+                {clearingResolved ? L('Clearing...', 'Menghapus...') : L('Clear', 'Bersihkan')}
               </button>
-            ))}
+            )}
           </div>
         </div>
 
@@ -191,54 +219,71 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
           <div className="rounded-xl p-4 aurora-elevated flex items-center gap-3 text-xs text-[var(--text-secondary)]">
             <CheckCircle2 className="h-5 w-5 text-sky-400 shrink-0" />
             <span>
-              {L(
-                'No active incidents. All Oracle Cloud monitoring guardrails are healthy.',
-                'Tidak ada gangguan aktif. Seluruh aturan pemantauan Oracle Cloud dalam kondisi normal.'
-              )}
+              {alertFilter === 'resolved'
+                ? L(
+                    'No resolved alert history yet.',
+                    'Belum ada riwayat peringatan yang teratasi.'
+                  )
+                : L(
+                    'No active alerts. All servers and services are operating normally.',
+                    'Tidak ada peringatan aktif. Semua server dan layanan berjalan normal.'
+                  )}
             </span>
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)]">
-            {filteredAlerts.slice(0, 15).map((a) => (
-              <div key={a.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-2 text-[11px] font-mono">
-                    <span
-                      className={`px-2 py-0.5 rounded font-bold uppercase ${
-                        a.status === 'resolved'
-                          ? 'bg-sky-400/12 text-sky-300'
+            {filteredAlerts.slice(0, 15).map((a) => {
+              const isResolved = a.status === 'resolved'
+              return (
+                <div key={a.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 text-[11px] font-mono">
+                      <span
+                        className={`px-2 py-0.5 rounded font-bold uppercase ${
+                          isResolved
+                            ? 'bg-sky-400/12 text-sky-300'
+                            : a.severity === 'critical'
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : 'bg-amber-500/15 text-amber-400'
+                        }`}
+                      >
+                        {isResolved
+                          ? L('resolved', 'teratasi')
                           : a.severity === 'critical'
-                          ? 'bg-rose-500/15 text-rose-400'
-                          : 'bg-amber-500/15 text-amber-400'
+                          ? L('critical', 'kritis')
+                          : L('warning', 'peringatan')}
+                      </span>
+                      <span className="text-cyan-400">{a.node_id || L('system', 'sistem')}</span>
+                      <span className="text-[var(--text-muted)]">· {fmtRelative(a.updated_ts)}</span>
+                    </div>
+                    <div
+                      className={`text-xs sm:text-sm font-semibold flex items-center gap-1.5 ${
+                        isResolved ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
                       }`}
                     >
-                      {a.status === 'resolved'
-                        ? L('resolved', 'teratasi')
-                        : a.severity === 'critical'
-                        ? L('critical', 'kritis')
-                        : L('warning', 'peringatan')}
-                    </span>
-                    <span className="text-cyan-400">{a.node_id || L('fleet', 'armada')}</span>
-                    <span className="text-[var(--text-muted)]">· {fmtRelative(a.updated_ts)}</span>
+                      {isResolved ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                      ) : (
+                        <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      )}
+                      {a.title}
+                    </div>
+                    <div className="text-xs text-[var(--text-muted)]">{a.detail}</div>
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                    <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" /> {a.title}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)]">{a.detail}</div>
+                  {a.status === 'active' && (
+                    <button
+                      onClick={async () => {
+                        await api.ackAlert(a.id)
+                        onUpdated()
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-mono aurora-elevated inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Check className="h-3.5 w-3.5 text-sky-400" /> {L('Acknowledge', 'Konfirmasi')}
+                    </button>
+                  )}
                 </div>
-                {a.status === 'active' && (
-                  <button
-                    onClick={async () => {
-                      await api.ackAlert(a.id)
-                      onUpdated()
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-mono aurora-elevated inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Check className="h-3.5 w-3.5 text-sky-400" /> {L('Acknowledge', 'Konfirmasi')}
-                  </button>
-                )}
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>

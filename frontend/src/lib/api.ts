@@ -125,6 +125,9 @@ export const api = {
 
   ackAlert: (id: number) => req<{ ok: boolean }>(`/api/alerts/${id}/ack`, { method: 'POST' }),
 
+  clearResolvedAlerts: () =>
+    req<{ ok: boolean; cleared: number }>('/api/alerts/clear-resolved', { method: 'POST' }),
+
   testTelegram: () => req<{ ok: boolean }>('/api/alerts/test-telegram', { method: 'POST' }),
 
   audit: () => req<{ audit: AuditRecord[] }>('/api/audit'),

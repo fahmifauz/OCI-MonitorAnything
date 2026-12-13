@@ -171,7 +171,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
         </div>
         <div className="p-4 sm:p-5 border-r border-[var(--border-subtle)]">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            {L('24h Availability', 'Ketersediaan 24 Jam')}
+            {L('24h Availability', 'Uptime 24 Jam')}
           </div>
           <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1 tabular">
             {avgUptime.toFixed(2)}%
@@ -179,7 +179,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
         </div>
         <div className="p-4 sm:p-5">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            {L('Shortest SSL Left', 'Sisa SSL Terpendek')}
+            {L('Shortest SSL Left', 'SSL Terdekat')}
           </div>
           <div
             className={`text-xl font-bold font-mono mt-1 tabular ${
@@ -224,7 +224,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
             className="px-3 py-1.5 rounded-xl text-xs font-mono aurora-elevated text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-cyan-400 ${sweeping ? 'animate-spin' : ''}`} />
-            {sweeping ? L('Checking...', 'Menguji...') : L('Check SSL', 'Uji SSL')}
+            {sweeping ? L('Checking...', 'Memeriksa...') : L('Check SSL', 'Cek SSL')}
           </button>
           <button
             onClick={openAddModal}
@@ -272,7 +272,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
                 <Gauge className="h-4 w-4 text-cyan-400" />
-                {L('Endpoint Latency Leaderboard (TTFB)', 'Peringkat Latensi Endpoint (TTFB)')}
+                {L('Endpoint Latency Leaderboard (TTFB)', 'Latensi Endpoint (TTFB)')}
               </h3>
               <span className="text-[11px] font-mono text-[var(--text-muted)]">
                 {sortedByLatency.length} {L('endpoints', 'endpoint')}
@@ -312,7 +312,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                         {hist.length > 0 && (
                           <div
                             className="hidden sm:flex items-center gap-[2px]"
-                            title={`${L('24h Uptime', 'Ketersediaan 24 Jam')}: ${p.uptime_24h_pct.toFixed(1)}%`}
+                            title={`${L('24h Uptime', 'Uptime 24 Jam')}: ${p.uptime_24h_pct.toFixed(1)}%`}
                           >
                             {hist.map((h, idx) => (
                               <span
@@ -468,7 +468,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                           }
                           className="px-2.5 py-1 rounded-lg text-[11px] font-mono aurora-elevated text-[var(--text-secondary)] hover:text-amber-400 inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <RotateCw className="h-3 w-3" /> {L('Restart', 'Mulai Ulang')}
+                          <RotateCw className="h-3 w-3" /> {L('Restart', 'Restart')}
                         </button>
                       )}
                     </div>
@@ -486,12 +486,12 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
           <div className="aurora-overlay rounded-2xl w-full max-w-sm p-5 space-y-4">
             <div>
               <h4 className="text-sm font-bold text-[var(--text-primary)]">
-                {L(`Restart ${confirmRestart.name}?`, `Mulai Ulang ${confirmRestart.name}?`)}
+                {L(`Restart ${confirmRestart.name}?`, `Restart ${confirmRestart.name}?`)}
               </h4>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
-                {L('Restarting', 'Menjalankan ulang')}{' '}
+                {L('Restarting', 'Me-restart')}{' '}
                 <span className="font-mono text-cyan-400">{confirmRestart.unit}</span>{' '}
-                {L('on', 'pada')} <span className="font-mono">{confirmRestart.nodeId}</span>.
+                {L('on', 'di')} <span className="font-mono">{confirmRestart.nodeId}</span>.
               </p>
             </div>
             <div className="flex justify-end gap-2">
@@ -506,7 +506,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                 disabled={restarting}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer"
               >
-                {restarting ? L('Restarting...', 'Memproses...') : L('Restart', 'Mulai Ulang')}
+                {restarting ? L('Restarting...', 'Memproses...') : L('Restart', 'Restart')}
               </button>
             </div>
           </div>

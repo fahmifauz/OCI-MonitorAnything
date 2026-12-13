@@ -54,7 +54,7 @@ export const LoginView: React.FC<{
               {appName}
             </h1>
             <p className="text-xs text-[var(--text-muted)]">
-              {L('Always Free FinOps · Telemetry · Fleet Operations', 'FinOps Always Free · Telemetri · Operasi Armada')}
+              {L('Always Free FinOps · Telemetry · Fleet Operations', 'FinOps Always Free · Telemetri · Operasi Server')}
             </p>
           </div>
         </div>

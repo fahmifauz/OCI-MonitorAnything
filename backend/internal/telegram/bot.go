@@ -86,9 +86,9 @@ func (b *Bot) registerCommands(ctx context.Context) {
 	cmds := []BotCommand{
 		{Command: "start", Description: L("Open OCI monitoring command deck", "Buka Panel Utama pemantauan Oracle Cloud")},
 		{Command: "daily", Description: L("Daily Always Free cost & 24h usage report", "Kirim laporan biaya harian Always Free & pemakaian 24 jam")},
-		{Command: "digest", Description: L("Visual PNG telemetry chart & fleet summary", "Kirim laporan visual grafik PNG dan ringkasan armada")},
+		{Command: "digest", Description: L("Visual PNG telemetry chart & server summary", "Kirim grafik telemetri PNG dan ringkasan server")},
 		{Command: "chart", Description: L("Render PNG telemetry chart (1h / 6h / 24h)", "Tampilkan grafik telemetri PNG (1 Jam / 6 Jam / 24 Jam)")},
-		{Command: "nodes", Description: L("Compute, per-core CPU & top processes", "Lihat komputasi, beban per-core, dan proses terberat")},
+		{Command: "nodes", Description: L("Compute, per-core CPU & top processes", "Lihat komputasi, CPU per-core, dan proses terberat")},
 		{Command: "storage", Description: L("Boot volumes & directory breakdown", "Lihat kapasitas volume boot dan rincian direktori")},
 		{Command: "finops", Description: L("OCI billing, Always Free quotas & email guards", "Lihat tagihan OCI, kuota Always Free, dan pengaman email")},
 		{Command: "ssl", Description: L("HTTPS endpoints latency & TLS certificate expiry", "Lihat latensi endpoint HTTPS dan masa berlaku sertifikat TLS")},

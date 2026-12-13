@@ -350,7 +350,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
           </section>
 
           <EnterpriseChart
-            title={L('Fleet Disk I/O Comparison', 'Perbandingan Disk I/O Armada')}
+            title={L('Fleet Disk I/O Comparison', 'Perbandingan Disk I/O Server')}
             subtitle={`${L('Combined Read + Write Throughput', 'Total Kecepatan Baca + Tulis')} · ${compareChart.names} (${range})`}
             timestamps={compareChart.ts}
             series={compareChart.ioSeries}
@@ -414,7 +414,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
                     <span className="font-mono text-cyan-400">{activeNode.id}</span>
                   </h3>
                   <p className="text-xs font-mono text-[var(--text-muted)] mt-0.5">
-                    {L('Parallel scan on root partition /', 'Pemindaian paralel pada partisi utama /')}
+                    {L('Parallel scan on root partition /', 'Analisis penggunaan ruang pada partisi utama /')}
                   </p>
                 </div>
 

@@ -432,7 +432,7 @@ func AlertKeyboard(alertID int64, acked bool, restartUnit string) *InlineKeyboar
 			shortUnit := truncateStr(strings.TrimSuffix(restartUnit, ".service"), 14)
 			row1 := []InlineKeyboardButton{
 				{
-					Text:         fmt.Sprintf("🔄 %s %s", L("Restart", "Mulai Ulang"), shortUnit),
+					Text:         fmt.Sprintf("🔄 %s %s", L("Restart", "Restart"), shortUnit),
 					Style:        "primary",
 					CallbackData: fmt.Sprintf("asvc:%d", alertID),
 				},
@@ -591,7 +591,7 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`,
 		L("Summary", "Ringkasan"), L("Status", "Status"), L("Detail", "Keterangan")))
 	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ Always Free</td><td align="right"><b>%s</b></td><td>%s %d/%d ($0.01)</td></tr>`,
-		EscapeHTML(costPill), L("Guard", "Pengaman"), guardActive, len(snap.Nodes)))
+		EscapeHTML(costPill), L("Budget Guard", "Batas Biaya"), guardActive, len(snap.Nodes)))
 	sb.WriteString(fmt.Sprintf(`<tr><td>🌐 %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
 		L("Endpoints", "Endpoint"), EscapeHTML(sslVal), EscapeHTML(sslNote)))
 	sb.WriteString(formatInterconnectTableRow(snap.Interconnect))
@@ -699,7 +699,7 @@ func FormatOverview(snap FleetSnapshot) string {
 	}
 	sb.WriteString(`</table>`)
 
-	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Oracle Cloud Fleet", "Armada Oracle Cloud")))
+	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Oracle Cloud Servers", "Server Oracle Cloud")))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">CPU</th><th align="right">RAM</th><th align="right">Disk</th><th align="right">%s</th></tr>`, L("Node", "Server"), L("Uptime", "Aktif")))
 	for _, n := range snap.Nodes {
 		var cpu, ram, disk float64
@@ -720,7 +720,7 @@ func FormatOverview(snap FleetSnapshot) string {
 	}
 	sb.WriteString(`</table>`)
 
-	sb.WriteString(fmt.Sprintf(`<details><summary>📋 %s</summary>`, L("Services, Public IP & Idle Guard", "Layanan, IP Publik & Pengaman Idle")))
+	sb.WriteString(fmt.Sprintf(`<details><summary>📋 %s</summary>`, L("Services, Public IP & Idle Protection", "Layanan, IP Publik & Proteksi Idle")))
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><tr><th>%s</th><th>%s</th><th>%s</th><th align="center">%s</th><th align="right">%s</th></tr>`,
 		L("Node", "Server"), L("Region", "Wilayah"), L("Public IP", "IP Publik"), L("Svcs", "Layanan"), L("Idle 7d", "Idle 7h")))
 	for _, n := range snap.Nodes {
@@ -752,9 +752,9 @@ func FormatCompute(snap FleetSnapshot) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<h3>🖥 %s</h3>`, L("Compute & Processes", "Komputasi & Proses")))
 
-	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Fleet Compute Overview", "Ringkasan Komputasi Armada")))
+	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Server Compute Overview", "Ringkasan Komputasi Server")))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">CPU</th><th align="right">RAM</th><th align="right">Disk</th><th align="right">%s</th><th align="right">%s</th></tr>`,
-		L("Node", "Server"), L("Load 1m", "Beban 1m"), L("Uptime", "Aktif")))
+		L("Node", "Server"), L("Load 1m", "Load 1m"), L("Uptime", "Aktif")))
 	for _, n := range snap.Nodes {
 		m := &protocol.MetricSample{}
 		if n.Live != nil && n.Live.Metric != nil {
@@ -770,7 +770,7 @@ func FormatCompute(snap FleetSnapshot) string {
 	}
 	sb.WriteString(`</table>`)
 
-	sb.WriteString(fmt.Sprintf(`<details open><summary>🧬 %s</summary>`, L("Per-Core Load & Disk I/O", "Beban Per-Core & Disk I/O")))
+	sb.WriteString(fmt.Sprintf(`<details open><summary>🧬 %s</summary>`, L("Per-Core Load & Disk I/O", "CPU Per-Core & Disk I/O")))
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><tr><th>%s</th><th align="right">C0</th><th align="right">C1</th><th align="right">C2</th><th align="right">C3</th><th align="right">Swap</th><th align="right">Disk I/O</th></tr>`, L("Node", "Server")))
 	for _, n := range snap.Nodes {
 		m := &protocol.MetricSample{}
@@ -860,7 +860,7 @@ func FormatFinOps(snap FleetSnapshot) string {
 		EscapeHTML(freeStatus), EscapeHTML(freeDetail)))
 	sb.WriteString(fmt.Sprintf(`<tr><td>💳 %s</td><td align="right"><b>%s %.2f</b></td><td>%s %d/%d %s</td></tr>`,
 		L("Spend (MTD)", "Tagihan MTD"), EscapeHTML(curr), s.CostMTDTotal,
-		L("Guard", "Pengaman"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
+		L("Budget Guard", "Batas Biaya"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
 	sb.WriteString(fmt.Sprintf(`<tr><td>🔔 %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
 		L("Daily Report", "Laporan Harian"), EscapeHTML(dailyStr), L("Auto Telegram", "Otomatis Telegram")))
 	sb.WriteString(`</table>`)
@@ -925,7 +925,7 @@ func FormatFinOps(snap FleetSnapshot) string {
 		sb.WriteString(hrs.String())
 	}
 
-	sb.WriteString(fmt.Sprintf(`<details open><summary>📧 %s</summary>`, L("OCI Budget Guard ($0.01 · Email Alerts)", "Pengaman Biaya OCI ($0.01 · Notifikasi Email)")))
+	sb.WriteString(fmt.Sprintf(`<details open><summary>📧 %s</summary>`, L("OCI Budget Guard ($0.01 · Email Alerts)", "Batas Biaya OCI ($0.01 · Notifikasi Email)")))
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><tr><th>%s</th><th>%s</th><th>%s</th></tr>`,
 		L("Node", "Server"), L("Budget Rule", "Aturan Biaya"), L("Recipient Email", "Email Tujuan")))
 	for _, n := range snap.Nodes {
@@ -1174,7 +1174,7 @@ func FormatServices(snap FleetSnapshot) string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<h3>⚙️ %s</h3>`, L("Systemd Services", "Layanan Systemd Armada")))
+	sb.WriteString(fmt.Sprintf(`<h3>⚙️ %s</h3>`, L("Systemd Services", "Layanan Systemd")))
 	sb.WriteString(`<table bordered striped compact>`)
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th></tr>`, L("Summary", "Ringkasan"), L("Value", "Nilai")))
 	sb.WriteString(fmt.Sprintf(`<tr><td>✅ %s</td><td align="right"><b>%d/%d</b></td></tr>`, L("Active Units", "Layanan Aktif"), totalUp, totalAll))
@@ -1365,7 +1365,7 @@ func FormatSettings(snap FleetSnapshot) string {
 	sb.WriteString(fmt.Sprintf(`<tr><td>🌐 %s</td><td align="right"><b>%s</b></td></tr>`, L("Language", "Bahasa"), langLabel))
 	sb.WriteString(fmt.Sprintf(`<tr><td>☀️ %s</td><td align="right"><b>%s</b></td></tr>`, L("Daily Report", "Laporan Harian"), EscapeHTML(dailyLabel)))
 	sb.WriteString(fmt.Sprintf(`<tr><td>🕒 %s</td><td align="right"><code>%s</code></td></tr>`, L("Timezone", "Zona Waktu"), EscapeHTML(c.Location.String())))
-	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ %s</td><td align="right"><code>%s</code></td></tr>`, L("OCI Cost Guard", "Pengaman Biaya OCI"), EscapeHTML(guardLabel)))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ %s</td><td align="right"><code>%s</code></td></tr>`, L("OCI Cost Guard", "Batas Biaya OCI"), EscapeHTML(guardLabel)))
 	sb.WriteString(`</table>`)
 
 	sb.WriteString(richTimeFooter())
@@ -1391,7 +1391,7 @@ func FormatAlertCard(rec protocol.AlertRecord, ackedBy, actionNote string) strin
 	}
 	node := rec.NodeID
 	if node == "" {
-		node = L("fleet", "armada")
+		node = L("system", "sistem")
 	}
 
 	var sb strings.Builder
@@ -1419,7 +1419,7 @@ func FormatAlertCard(rec protocol.AlertRecord, ackedBy, actionNote string) strin
 func FormatResolvedCard(title, nodeID, ruleKey string, startedTS int64) string {
 	c := GetConfig()
 	if nodeID == "" {
-		nodeID = L("fleet", "armada")
+		nodeID = L("system", "sistem")
 	}
 	durStr := "—"
 	if startedTS > 0 {
@@ -1465,7 +1465,7 @@ func FormatStorage(snap FleetSnapshot, dirsByNode map[string][]protocol.DiskDirE
 	sb.WriteString(fmt.Sprintf(`<tr><td>💿 %s</td><td align="right"><b>%s / %s</b></td><td>%.1f%% · %s %s</td></tr>`,
 		L("Total Storage", "Kapasitas Total"), fmtBytesShort(fleetUsed), fmtBytesShort(fleetTotal), fleetPct, L("Free", "Sisa"), fmtBytesShort(fleetFree)))
 	sb.WriteString(fmt.Sprintf(`<tr><td>⚡ %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
-		L("Disk I/O", "Total Disk I/O"), fmtDiskRateShort(fleetIO), L("Fleet combined", "Gabungan armada")))
+		L("Disk I/O", "Total Disk I/O"), fmtDiskRateShort(fleetIO), L("All servers", "Semua server")))
 	sb.WriteString(`</table>`)
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Boot Volume Capacity", "Kapasitas Volume Boot")))
@@ -1681,7 +1681,7 @@ func FormatDailyReport(snap FleetSnapshot, usageByNode map[string]DailyNodeUsage
 	sb.WriteString(`</table></details>`)
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>🛡️ %s (≥ $0.01) · %d/%d %s</caption>`,
-		L("OCI Budget Guard", "Pengaman Biaya OCI"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
+		L("OCI Budget Guard", "Batas Biaya OCI"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
 	if len(guardRows) > 0 {
 		sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th>%s</th></tr>`, L("Node", "Server"), L("Alert Email", "Email Notifikasi")))
 		for _, g := range guardRows {
@@ -1704,7 +1704,7 @@ func FormatTestCard(triggeredBy string, snap FleetSnapshot) string {
 	sb.WriteString(`<table bordered striped compact>`)
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td><code>%s</code></td></tr>`, L("Triggered By", "Dijalankan Oleh"), EscapeHTML(triggeredBy)))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td><b>%d/%d %s · %s %d/100</b></td></tr>`,
-		L("Fleet Status", "Status Armada"), snap.Summary.NodesOnline, snap.Summary.NodesTotal, L("Online", "Aktif"), L("Score", "Skor"), snap.Summary.HealthScore))
+		L("Server Status", "Status Server"), snap.Summary.NodesOnline, snap.Summary.NodesTotal, L("Online", "Aktif"), L("Score", "Skor"), snap.Summary.HealthScore))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td>%s</td></tr>`,
 		L("Capabilities", "Fitur Aktif"), L("Native Tables · Retina PNG Charts · Daily Report · Mini App", "Tabel Interaktif · Grafik PNG · Laporan Harian · Mini App")))
 	sb.WriteString(`</table>`)

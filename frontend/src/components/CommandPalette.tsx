@@ -67,7 +67,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'nav-pulse',
       group: L('Observe', 'Pemantauan'),
-      label: L('Overview — Health Score & Fleet Status', 'Ringkasan — Skor Kesehatan & Status Armada'),
+      label: L('Overview — Health Score & Fleet Status', 'Ringkasan — Skor Kesehatan & Status Server'),
       hint: L('Observe', 'Pemantauan'),
       icon: <Activity className="h-4 w-4 text-cyan-400" />,
       run: () => onNavigate('pulse'),
@@ -115,7 +115,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'nav-finops',
       group: L('Billing & Quotas', 'Biaya & Kuota'),
-      label: L('FinOps & Always Free — 30d Billing, Quotas & Budget Guard', 'Tagihan & Always Free — Riwayat 30 Hari, Kuota & Pengaman Biaya'),
+      label: L('FinOps & Always Free — 30d Billing, Quotas & Budget Guard', 'Tagihan & Always Free — Riwayat 30 Hari, Kuota & Batas Biaya'),
       hint: L('Billing', 'Biaya'),
       icon: <Cloud className="h-4 w-4 text-sky-400" />,
       run: () => onNavigate('finops'),
@@ -123,7 +123,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'nav-runbooks',
       group: L('Operations', 'Operasional'),
-      label: L('Server Controls — One-Click Actions & Daemons', 'Kontrol Server — Aksi Satu Klik & Daemon Utama'),
+      label: L('Server Controls — One-Click Actions & Daemons', 'Kontrol Server — Aksi Satu Klik & Layanan Inti'),
       hint: L('Operations', 'Operasional'),
       icon: <Wrench className="h-4 w-4 text-cyan-400" />,
       run: () => onNavigate('runbooks'),
@@ -178,7 +178,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'act-probe',
       group: L('Quick Actions', 'Aksi Cepat'),
-      label: L('Run All Endpoint & SSL Checks Now', 'Uji Ulang Semua Endpoint & SSL Sekarang'),
+      label: L('Run All Endpoint & SSL Checks Now', 'Periksa Semua Endpoint & SSL Sekarang'),
       hint: 'HTTPS + TLS',
       icon: <Globe className="h-4 w-4 text-sky-400" />,
       run: () => onRunAction('probe_all'),

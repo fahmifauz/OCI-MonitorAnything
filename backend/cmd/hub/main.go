@@ -221,6 +221,7 @@ func main() {
 	mux.HandleFunc("/api/probes/run", hub.requireAuth(hub.handleProbesRun))
 	mux.HandleFunc("/api/probes/", hub.requireAuth(hub.handleProbeItem))
 	mux.HandleFunc("/api/alerts", hub.requireAuth(hub.handleAlerts))
+	mux.HandleFunc("/api/alerts/clear-resolved", hub.requireAuth(hub.handleClearResolvedAlerts))
 	mux.HandleFunc("/api/alerts/test-telegram", hub.requireAuth(hub.handleTestTelegram))
 	mux.HandleFunc("/api/alerts/", hub.requireAuth(hub.handleAlertItem))
 	mux.HandleFunc("/api/audit", hub.requireAuth(hub.handleAudit))
@@ -1538,7 +1539,7 @@ func (h *Hub) handleTelegramDigest(w http.ResponseWriter, r *http.Request, user 
 		return
 	}
 	_ = h.store.InsertAudit(user, auth.ClientIP(r), "ops.telegram_digest", "telegram", "ok", "visual digest sent ("+rng+")")
-	writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "message": telegram.L("Visual digest delivered to Telegram", "Laporan visual armada berhasil dikirim ke Telegram")})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "message": telegram.L("Visual digest delivered to Telegram", "Laporan visual server berhasil dikirim ke Telegram")})
 }
 
 func (h *Hub) handleSyncAllFinOps(w http.ResponseWriter, r *http.Request, user string) {
@@ -1639,6 +1640,23 @@ func (h *Hub) handleAlerts(w http.ResponseWriter, r *http.Request, user string) 
 		"telegram_configured": h.alerts.TelegramConfigured(),
 		"telegram_enabled":    h.alerts.TelegramEnabled(),
 	})
+}
+
+func (h *Hub) handleClearResolvedAlerts(w http.ResponseWriter, r *http.Request, user string) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
+	cleared, err := h.store.ClearResolvedAlerts()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if cleared > 0 {
+		_ = h.store.InsertAudit(user, auth.ClientIP(r), "alert.clear_resolved", fmt.Sprintf("%d alerts", cleared), "ok", "")
+		h.broadcastOverview()
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "cleared": cleared})
 }
 
 func (h *Hub) handleAlertItem(w http.ResponseWriter, r *http.Request, user string) {

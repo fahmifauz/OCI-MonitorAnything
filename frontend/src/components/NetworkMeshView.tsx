@@ -572,7 +572,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                 <th className="py-2 pr-3">{L('Proto', 'Protokol')}</th>
                 <th className="py-2 pr-3">{L('Address', 'Alamat')}</th>
                 <th className="py-2 pr-3">Port</th>
-                <th className="py-2 pr-3">{L('Scope', 'Cakupan')}</th>
+                <th className="py-2 pr-3">{L('Scope', 'Akses')}</th>
                 <th className="py-2">{L('Process', 'Proses')}</th>
               </tr>
             </thead>

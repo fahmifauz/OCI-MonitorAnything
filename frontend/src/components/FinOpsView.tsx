@@ -170,7 +170,7 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
           res.message ||
           L(
             `OCI Budget updated on ${budgetModal.nodeId}.`,
-            `Pengaman Biaya OCI di ${budgetModal.nodeId} berhasil diperbarui.`
+            `Batas Biaya OCI di ${budgetModal.nodeId} berhasil diperbarui.`
           ),
       })
       await onRefreshed()
@@ -205,7 +205,7 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
           <p className="text-xs text-[var(--text-secondary)]">
             {L(
               `Active fleet: ${specs.cores} OCPU · ${specs.ramGB} GiB RAM · ${specs.storageGB} GB Storage across ${tenancyCount} OCI ${tenancyCount > 1 ? 'tenancies' : 'tenancy'}.`,
-              `Armada aktif ${specs.cores} OCPU · ${specs.ramGB} GiB RAM · ${specs.storageGB} GB Penyimpanan pada ${tenancyCount} akun OCI.`
+              `Total kapasitas aktif: ${specs.cores} OCPU · ${specs.ramGB} GiB RAM · ${specs.storageGB} GB Disk pada ${tenancyCount} akun OCI.`
             )}
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -217,7 +217,7 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
               }`}
             >
               <Mail className="h-3 w-3" />
-              {L('OCI Budget Guard', 'Pengaman Biaya OCI')}: {emailGuardActive}/{nodes.length}{' '}
+              {L('OCI Budget Guard', 'Batas Biaya OCI')}: {emailGuardActive}/{nodes.length}{' '}
               {L('Active', 'Aktif')}
             </span>
             <button
@@ -357,7 +357,7 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
               <div>
                 <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <SlidersHorizontal className="h-4 w-4 text-cyan-400" />
-                  {L('Configure OCI Budget Guard', 'Atur Pengaman Biaya OCI')}
+                  {L('Configure OCI Budget Guard', 'Atur Batas Biaya OCI')}
                 </h3>
                 <p className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
                   {budgetModal.nodeId} · {budgetModal.currency}
@@ -940,7 +940,7 @@ const BudgetGuardSection: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5">
           <Mail className="h-4 w-4 text-cyan-400" />
-          {L('OCI Budget Guard & Email Alerts', 'Pengaman Biaya OCI & Notifikasi Email')}
+          {L('OCI Budget Guard & Email Alerts', 'Batas Biaya OCI & Notifikasi Email')}
         </span>
         <div className="flex items-center gap-2">
           <span className={`font-mono font-semibold ${hasGuard ? 'text-sky-300' : 'text-amber-400'}`}>
@@ -961,7 +961,7 @@ const BudgetGuardSection: React.FC<{
         <div className="aurora-elevated rounded-xl px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
           {L(
             'No active OCI budget guard found yet. Click "Setup $0.01" to create one automatically.',
-            'Belum ada pengaman biaya OCI terpasang. Klik "Pasang $0.01" untuk membuatnya otomatis.'
+            'Belum ada batas biaya OCI terpasang. Klik "Pasang $0.01" untuk membuatnya otomatis.'
           )}
         </div>
       ) : (

@@ -635,6 +635,15 @@ func (s *Store) AcknowledgeAlert(id int64) error {
 	return err
 }
 
+func (s *Store) ClearResolvedAlerts() (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM alerts WHERE status='resolved'`)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
 func (s *Store) ListAlerts(limit int) ([]protocol.AlertRecord, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100

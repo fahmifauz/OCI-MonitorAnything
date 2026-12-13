@@ -176,7 +176,7 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 	// 1. Clean Executive Header (y=26..76)
 	drawText(img, fb.face("sb", 24), cfg.AppName, 96, 48, colTextPri)
 	subTxt := fmt.Sprintf("%s  ·  %s",
-		L("Fleet Telemetry", "Telemetri Armada"),
+		L("Server Telemetry", "Telemetri Server"),
 		RangeLabel(rangeLabel),
 	)
 	drawText(img, fb.face("ss", 14.5), subTxt, 96, 69, colTextSec)

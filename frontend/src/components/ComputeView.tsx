@@ -197,7 +197,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
       ? [
           {
             id: 'compare',
-            label: L('Compare Fleet', 'Bandingkan Armada'),
+            label: L('Compare Fleet', 'Bandingkan Server'),
             icon: <Columns2 className="h-3.5 w-3.5" />,
           },
         ]
@@ -324,7 +324,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                           {nm ? nm.load1.toFixed(2) : '—'}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1.5 truncate">
-                          {L('Load · Up', 'Beban · Aktif')} {fmtUptime(nm?.uptime_sec)}
+                          {L('Load · Up', 'Load · Aktif')} {fmtUptime(nm?.uptime_sec)}
                         </div>
                       </div>
                       <ProgressBar value={loadPct} tone="platinum" height={4} />
@@ -338,14 +338,14 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
           {/* 2. Multi-Node Overlay Comparison Charts */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <EnterpriseChart
-              title={L('Fleet CPU Comparison', 'Perbandingan CPU Armada')}
+              title={L('Fleet CPU Comparison', 'Perbandingan CPU Server')}
               subtitle={compareChart.subtitle}
               timestamps={compareChart.ts}
               fixedMax={100}
               series={compareChart.cpuSeries}
             />
             <EnterpriseChart
-              title={L('Fleet Memory Comparison', 'Perbandingan Memori Armada')}
+              title={L('Fleet Memory Comparison', 'Perbandingan Memori Server')}
               subtitle={compareChart.subtitle}
               timestamps={compareChart.ts}
               fixedMax={100}
@@ -358,7 +358,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <div>
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
-                  {L(`Top Processes Across Fleet (${nodes.length} Servers)`, `Proses Terberat Armada (${nodes.length} Server)`)}
+                  {L(`Top Processes Across Fleet (${nodes.length} Servers)`, `Proses Terberat (${nodes.length} Server)`)}
                 </span>
                 <span className="ml-2 text-[11px] font-mono text-[var(--text-muted)]">
                   {L('sorted by', 'urut berdasarkan')} {procSort === 'ram' ? 'RAM RSS' : 'CPU %'}
@@ -497,7 +497,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                   value={fmtUptime(m?.uptime_sec)}
                   sub={
                     m
-                      ? `${L('Load', 'Beban')} ${m.load1.toFixed(2)} · ${m.load5.toFixed(2)}`
+                      ? `${L('Load', 'Load')} ${m.load1.toFixed(2)} · ${m.load5.toFixed(2)}`
                       : `${activeNode.cpu_cores} OCPU`
                   }
                 />
@@ -540,7 +540,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <EnterpriseChart
                 title={L('CPU & Memory Usage', 'Penggunaan CPU & Memori')}
-                subtitle={`${L('Load', 'Beban')} ${m ? `${m.load1.toFixed(2)} · ${m.load5.toFixed(2)} · ${m.load15.toFixed(2)}` : '—'} · Swap ${fmtBytes(m?.swap_used)}`}
+                subtitle={`${L('Load', 'Load')} ${m ? `${m.load1.toFixed(2)} · ${m.load5.toFixed(2)} · ${m.load15.toFixed(2)}` : '—'} · Swap ${fmtBytes(m?.swap_used)}`}
                 timestamps={singleChart.ts}
                 fixedMax={100}
                 series={[
@@ -549,7 +549,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                 ]}
               />
               <EnterpriseChart
-                title={L('System Load Average', 'Rata-Rata Beban Sistem')}
+                title={L('System Load Average', 'Load Rata-Rata Sistem')}
                 subtitle={`${activeNode.cpu_cores} OCPU (${activeNode.cpu_model || activeNode.arch})`}
                 timestamps={singleChart.ts}
                 series={[
@@ -564,7 +564,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
               <div className="lg:col-span-4 aurora-card rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[var(--text-primary)]">
-                    {L('Per-Core CPU Load', 'Beban CPU Per-Core')}
+                    {L('Per-Core CPU Load', 'CPU Per-Core')}
                   </span>
                   <span className="font-mono text-[var(--text-muted)]">{activeNode.cpu_cores} OCPU</span>
                 </div>

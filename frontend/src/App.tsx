@@ -288,7 +288,7 @@ const AppShell: React.FC<{
         notify(
           L(
             `Fleet digest delivered to Telegram${botTag}.`,
-            `Laporan ringkasan armada berhasil dikirim ke Telegram${botTag}.`
+            `Laporan ringkasan server berhasil dikirim ke Telegram${botTag}.`
           )
         )
       } catch (err) {
@@ -306,13 +306,13 @@ const AppShell: React.FC<{
         notify(`${L('Sync failed', 'Sinkronisasi gagal')}: ${err instanceof Error ? err.message : 'error'}`)
       }
     } else if (action === 'probe_all') {
-      notify(L('Checking all HTTPS endpoints & TLS certificates...', 'Menguji seluruh endpoint & sertifikat TLS...'))
+      notify(L('Checking all HTTPS endpoints & TLS certificates...', 'Memeriksa seluruh endpoint & sertifikat TLS...'))
       try {
         await api.runProbes()
         await fetchOverview()
-        notify(L('Endpoint & SSL check completed.', 'Pengujian seluruh endpoint & sertifikat SSL selesai.'))
+        notify(L('Endpoint & SSL check completed.', 'Pemeriksaan seluruh endpoint & SSL selesai.'))
       } catch (err) {
-        notify(`${L('Check failed', 'Pengujian gagal')}: ${err instanceof Error ? err.message : 'error'}`)
+        notify(`${L('Check failed', 'Pemeriksaan gagal')}: ${err instanceof Error ? err.message : 'error'}`)
       }
     }
   }
@@ -507,7 +507,7 @@ const AppShell: React.FC<{
                         nodesOnline === nodesTotal && nodesTotal > 0 ? 'dot-live' : 'bg-amber-400'
                       }`}
                     />
-                    {L('Fleet', 'Armada')} {nodesOnline}/{nodesTotal}
+                    {L('Fleet', 'Server')} {nodesOnline}/{nodesTotal}
                   </span>
                   <span className={costMtd > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'}>
                     {fmtMoney(costMtd, currency)}
@@ -565,7 +565,7 @@ const AppShell: React.FC<{
               <div className="aurora-elevated rounded-xl px-3 py-2.5 flex items-center justify-between font-mono text-[11px]">
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
                   <span className={`h-1.5 w-1.5 rounded-full ${nodesOnline === nodesTotal && nodesTotal > 0 ? 'dot-live' : 'bg-amber-400'}`} />
-                  {L('Fleet', 'Armada')} {nodesOnline}/{nodesTotal}
+                  {L('Fleet', 'Server')} {nodesOnline}/{nodesTotal}
                 </span>
                 <span className={costMtd > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'}>
                   {fmtMoney(costMtd, currency)}

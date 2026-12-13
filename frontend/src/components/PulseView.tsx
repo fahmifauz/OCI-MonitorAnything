@@ -92,7 +92,7 @@ export const PulseView: React.FC<PulseViewProps> = memo(
               )}
             </div>
             <span className="text-xs font-mono text-amber-400 shrink-0">
-              {L('Review →', 'Tinjau →')}
+              {L('Review →', 'Lihat →')}
             </span>
           </div>
         )}
@@ -417,7 +417,7 @@ export const PulseView: React.FC<PulseViewProps> = memo(
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
                 <Clock className="h-3.5 w-3.5 text-cyan-400" />
-                {L('Recent Operational Activity', 'Aktivitas Operasional Terkini')}
+                {L('Recent Operational Activity', 'Aktivitas Terkini')}
               </h3>
               <button
                 onClick={() => onNavigate('security')}

@@ -106,7 +106,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
             <Wrench className="h-3.5 w-3.5 text-cyan-400" />
-            {L('Fleet-Wide Actions', 'Aksi Seluruh Armada')}
+            {L('Fleet-Wide Actions', 'Aksi Semua Server')}
           </h2>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-sky-300">
             <span className={`h-1.5 w-1.5 rounded-full ${telegramEnabled ? 'dot-live' : 'bg-slate-400'}`} />
@@ -121,20 +121,20 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
           <RunbookCard
-            title={L('Telegram Visual Digest', 'Laporan Armada Telegram')}
-            scope={L('fleet', 'armada')}
+            title={L('Telegram Visual Digest', 'Laporan Visual Telegram')}
+            scope={L('all servers', 'semua server')}
             desc={L(
               'Send telemetry PNG chart, CPU/RAM summary, OCI MTD spend, SSL & RTT to Telegram.',
-              'Kirim grafik dan ringkasan CPU, RAM, biaya MTD, SSL, serta RTT ke Telegram.'
+              'Kirim grafik PNG dan ringkasan CPU, RAM, biaya MTD, SSL, serta RTT ke Telegram.'
             )}
             icon={<Send className="h-4 w-4 text-cyan-400" />}
             busy={busyKey === 'digest'}
             onRun={() =>
-              runOp('digest', 'telegram-digest', 'fleet', async () => {
+              runOp('digest', 'telegram-digest', 'all-servers', async () => {
                 await api.sendTelegramDigest()
                 return L(
-                  `Fleet digest sent to Telegram${botTag}.`,
-                  `Laporan ringkasan armada berhasil dikirim ke Telegram${botTag}.`
+                  `Server digest sent to Telegram${botTag}.`,
+                  `Laporan ringkasan server berhasil dikirim ke Telegram${botTag}.`
                 )
               })
             }
@@ -144,7 +144,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
             scope={L('daily', 'harian')}
             desc={L(
               'Send today’s Always Free cost verification, A1 quotas, and budget guard status.',
-              'Kirim laporan verifikasi biaya Always Free hari ini, kuota A1, dan status pengaman email.'
+              'Kirim laporan verifikasi biaya Always Free hari ini, kuota A1, dan status batas biaya email.'
             )}
             icon={<CalendarCheck className="h-4 w-4 text-sky-300" />}
             busy={busyKey === 'daily'}
@@ -193,11 +193,11 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
             }
           />
           <RunbookCard
-            title={L('Sweep Endpoints & SSL', 'Uji Endpoint & SSL')}
+            title={L('Sweep Endpoints & SSL', 'Cek Endpoint & SSL')}
             scope="HTTPS/TLS"
             desc={L(
               'Immediately probe HTTPS TTFB latency and TLS certificate expiration across endpoints.',
-              'Jalankan pemeriksaan latensi HTTPS dan sisa masa berlaku sertifikat TLS segera.'
+              'Periksa latensi HTTPS dan sisa masa berlaku sertifikat TLS seluruh endpoint sekarang.'
             )}
             icon={<Globe className="h-4 w-4 text-sky-400" />}
             busy={busyKey === 'probes'}
@@ -207,7 +207,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
                 const ok = (res.probes || []).filter((p) => p.latest?.ok).length
                 return L(
                   `Sweep complete: ${ok}/${res.probes?.length ?? 0} endpoints healthy.`,
-                  `Pengujian selesai: ${ok}/${res.probes?.length ?? 0} endpoint normal.`
+                  `Pemeriksaan selesai: ${ok}/${res.probes?.length ?? 0} endpoint normal.`
                 )
               })
             }
@@ -357,7 +357,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
       <section className="aurora-card rounded-2xl p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            {L('Core Platform & Infrastructure Daemons', 'Status Daemon Inti & Pengaman Armada')}
+            {L('Core Platform & Infrastructure Daemons', 'Layanan Inti Server')}
           </h3>
           <span className="text-xs font-mono text-[var(--text-muted)]">
             {fleetDaemons.length} {L('daemons monitored', 'layanan dipantau')}
