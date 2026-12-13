@@ -14,7 +14,7 @@ interface StorageViewProps {
 }
 
 const RANGES = ['15m', '1h', '6h', '24h', '7d', '30d'] as const
-const IO_COLORS = ['#06b6d4', '#a855f7', '#10b981', '#f59e0b']
+const IO_COLORS = ['#38bdf8', '#cbd5e1', '#2dd4bf', '#f59e0b']
 
 function alignNearest(
   baseTs: number[],
@@ -266,7 +266,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
               <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                 {L('Total Disk I/O', 'Total Disk I/O')}
               </div>
-              <div className="text-xl font-bold font-mono text-violet-400 mt-1">
+              <div className="text-xl font-bold font-mono text-sky-300 mt-1">
                 {fmtDiskRate(fleetIO)}
               </div>
             </div>
@@ -482,7 +482,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
               timestamps={singleChart.ts}
               series={[
                 { key: 'rd', label: L('Read', 'Baca'), color: '#06b6d4', values: singleChart.rd, format: (v) => `${v.toFixed(0)} KB/s` },
-                { key: 'wr', label: L('Write', 'Tulis'), color: '#a855f7', values: singleChart.wr, format: (v) => `${v.toFixed(0)} KB/s` },
+                { key: 'wr', label: L('Write', 'Tulis'), color: '#cbd5e1', values: singleChart.wr, format: (v) => `${v.toFixed(0)} KB/s` },
               ]}
             />
           </>

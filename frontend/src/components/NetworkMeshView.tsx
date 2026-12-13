@@ -174,10 +174,10 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-11 gap-3 items-center">
             <div
               onClick={() => hubNode && onOpenCompute(hubNode.id)}
-              className="md:col-span-4 aurora-elevated rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-violet-500/40 transition-colors"
+              className="md:col-span-4 aurora-elevated rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-sky-400/40 transition-colors"
             >
               <div className="min-w-0">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-violet-400 font-semibold">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400 font-semibold">
                   {L('INSTANCE', 'SERVER')} · {hubRegionLabel}
                 </div>
                 <div className="text-sm font-bold font-mono text-[var(--text-primary)] mt-0.5">
@@ -201,7 +201,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
 
             <div className="md:col-span-3 flex flex-col items-center justify-center py-1 gap-1.5">
               <div className="w-full flex items-center gap-2">
-                <div className="h-[2px] flex-1 bg-gradient-to-r from-violet-500/80 to-cyan-400/80 rounded-full" />
+                <div className="h-[2px] flex-1 bg-gradient-to-r from-slate-300/75 to-sky-400/85 rounded-full" />
                 <span className="px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-cyan-500/12 border border-cyan-500/30 text-cyan-300 whitespace-nowrap">
                   {interconnect?.cloudflare_ms
                     ? `${interconnect.cloudflare_ms.toFixed(1)} ms Edge`
@@ -253,10 +253,10 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                       e.stopPropagation()
                       if (hubNode) onOpenCompute(hubNode.id)
                     }}
-                    className="md:col-span-4 aurora-elevated rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-violet-500/40 transition-colors"
+                    className="md:col-span-4 aurora-elevated rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-sky-400/40 transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-violet-400 font-semibold">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400 font-semibold">
                         {L('HUB', 'PUSAT')} · {hubRegionLabel}
                       </div>
                       <div className="text-sm font-bold font-mono text-[var(--text-primary)] mt-0.5">
@@ -280,7 +280,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
 
                   <div className="md:col-span-3 flex flex-col items-center justify-center py-1 gap-1.5">
                     <div className="w-full flex items-center gap-2">
-                      <div className="h-[2px] flex-1 bg-gradient-to-r from-violet-500/80 to-cyan-400/80 rounded-full" />
+                      <div className="h-[2px] flex-1 bg-gradient-to-r from-slate-300/75 to-sky-400/85 rounded-full" />
                       <span
                         className={`px-2.5 py-1 rounded-full text-xs font-mono font-semibold whitespace-nowrap border ${
                           peer.reachable
@@ -359,7 +359,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                     </span>
                   </div>
                 </div>
-                <AuroraWave data={rttHistory} fromColor="#a855f7" toColor="#06b6d4" height={54} />
+                <AuroraWave data={rttHistory} fromColor="#cbd5e1" toColor="#38bdf8" height={54} />
               </div>
             )}
           </div>
@@ -495,7 +495,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
             )}
             timestamps={chart.ts}
             series={[
-              { key: 'estab', label: L('Estab', 'Aktif'), color: '#a855f7', values: chart.estab, format: (v) => `${Math.round(v)}` },
+              { key: 'estab', label: L('Estab', 'Aktif'), color: '#cbd5e1', values: chart.estab, format: (v) => `${Math.round(v)}` },
               { key: 'listen', label: L('Listen', 'Terbuka'), color: '#06b6d4', values: chart.listen, format: (v) => `${Math.round(v)}` },
             ]}
           />
@@ -507,7 +507,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-              <Radio className="h-4 w-4 text-violet-400" />
+              <Radio className="h-4 w-4 text-sky-400" />
               {L('Listening Ports & Network Exposure', 'Daftar Port Terbuka & Akses Jaringan')}
             </h3>
             <p className="text-xs font-mono text-[var(--text-muted)] mt-0.5">

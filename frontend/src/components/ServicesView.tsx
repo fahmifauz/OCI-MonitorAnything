@@ -250,7 +250,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                   key={svc.unit}
                   onClick={() => setSelectedUnit(svc.unit)}
                   className={`px-4 py-3 flex items-center justify-between gap-2.5 cursor-pointer transition-colors ${
-                    active ? 'bg-violet-500/12' : 'hover-row'
+                    active ? 'bg-sky-400/12' : 'hover-row'
                   }`}
                 >
                   <div className="flex items-start gap-2.5 min-w-0">

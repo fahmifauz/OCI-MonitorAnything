@@ -65,7 +65,7 @@ export const InfraTabs: React.FC<InfraTabsProps> = ({
                 {active && (
                   <span
                     className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full"
-                    style={{ background: 'linear-gradient(90deg, #a855f7, #06b6d4)' }}
+                    style={{ background: 'linear-gradient(90deg, #e2e8f0, #38bdf8)' }}
                   />
                 )}
               </button>

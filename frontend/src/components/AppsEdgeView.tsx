@@ -390,7 +390,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-              <Layers className="h-4 w-4 text-violet-400" />
+              <Layers className="h-4 w-4 text-sky-400" />
               {L('Discovered Services Across Fleet', 'Layanan Terdeteksi di Server')}
             </h3>
             <span className="text-[11px] font-mono text-[var(--text-muted)]">

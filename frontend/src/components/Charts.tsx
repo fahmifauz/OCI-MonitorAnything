@@ -11,7 +11,7 @@ export const AuroraWave: React.FC<{
   toColor?: string
   height?: number
   max?: number
-}> = ({ data, fromColor = '#a855f7', toColor = '#06b6d4', height = 56, max }) => {
+}> = ({ data, fromColor = '#cbd5e1', toColor = '#38bdf8', height = 56, max }) => {
   const id = useId()
   const W = 320
   const H = height
@@ -67,7 +67,7 @@ export const ProgressBar: React.FC<{
       ? { background: 'linear-gradient(90deg, #10b981, #34d399)' }
       : tone === 'cyan'
       ? { background: 'linear-gradient(90deg, #06b6d4, #38bdf8)' }
-      : { background: 'linear-gradient(90deg, #a855f7, #06b6d4)' }
+      : { background: 'linear-gradient(90deg, #e2e8f0, #38bdf8)' }
 
   return (
     <div

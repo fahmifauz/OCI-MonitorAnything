@@ -30,6 +30,7 @@ import { getNavGroups, getNavMeta } from './lib/nav'
 import { LoginView } from './components/LoginView'
 import { CommandPalette } from './components/CommandPalette'
 import { AddNodeModal } from './components/AddNodeModal'
+import { BrandMark } from './components/BrandMark'
 import { PulseView } from './components/PulseView'
 import { AppsEdgeView } from './components/AppsEdgeView'
 import { NetworkMeshView } from './components/NetworkMeshView'
@@ -443,9 +444,7 @@ const AppShell: React.FC<{
             className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
             title={appName}
           >
-            <div className="h-7 w-7 rounded-lg aurora-btn-primary flex items-center justify-center text-xs font-bold shrink-0">
-              O
-            </div>
+            <BrandMark size={30} />
             {!collapsed && (
               <div className="leading-tight min-w-0">
                 <div className="text-[13.5px] font-bold tracking-tight text-[var(--text-primary)] truncate">
@@ -528,9 +527,7 @@ const AppShell: React.FC<{
           <aside className="relative z-10 w-[276px] max-w-[85vw] h-full aurora-sidebar flex flex-col">
             <div className="h-14 px-4 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-7 w-7 rounded-lg aurora-btn-primary flex items-center justify-center text-xs font-bold shrink-0">
-                  O
-                </div>
+                <BrandMark size={28} />
                 <div className="leading-tight min-w-0">
                   <div className="text-sm font-bold tracking-tight text-[var(--text-primary)] truncate">
                     {appName}

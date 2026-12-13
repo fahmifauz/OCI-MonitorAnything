@@ -26,10 +26,10 @@ interface PulseViewProps {
 }
 
 const NODE_GRADIENTS: [string, string][] = [
-  ['#a855f7', '#06b6d4'],
-  ['#6366f1', '#34d399'],
+  ['#38bdf8', '#cbd5e1'],
+  ['#cbd5e1', '#2dd4bf'],
   ['#f59e0b', '#fb7185'],
-  ['#38bdf8', '#818cf8'],
+  ['#94a3b8', '#38bdf8'],
 ]
 
 export const PulseView: React.FC<PulseViewProps> = memo(
@@ -333,7 +333,7 @@ export const PulseView: React.FC<PulseViewProps> = memo(
           <div className="lg:col-span-6 aurora-card rounded-2xl p-5 space-y-3.5">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-                <Globe className="h-3.5 w-3.5 text-violet-400" />
+                <Globe className="h-3.5 w-3.5 text-sky-400" />
                 {L('Fastest Monitored Endpoints', 'Endpoint Produksi Tercepat')}
               </h3>
               <button
@@ -473,7 +473,7 @@ const PulseNodeCard: React.FC<{
             onClick={onLogs}
             className="px-2.5 py-1.5 rounded-lg text-xs font-mono aurora-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <Terminal className="h-3.5 w-3.5 text-violet-400" /> {L('Logs', 'Log')}
+            <Terminal className="h-3.5 w-3.5 text-sky-400" /> {L('Logs', 'Log')}
           </button>
         </div>
 
@@ -523,7 +523,7 @@ const PulseNodeCard: React.FC<{
           </span>
           <span>·</span>
           <span>
-            <Activity className="h-3 w-3 inline mr-1 text-violet-400" />
+            <Activity className="h-3 w-3 inline mr-1 text-sky-400" />
             {svcsUp}/{svcs.length} {L('services', 'layanan')}
           </span>
         </div>

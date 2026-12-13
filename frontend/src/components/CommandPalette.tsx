@@ -77,7 +77,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       group: L('Observe', 'Pemantauan'),
       label: L('Endpoints & SSL — Latency & TLS Certificates', 'Endpoint & SSL — Latensi & Sertifikat TLS'),
       hint: L('Observe', 'Pemantauan'),
-      icon: <Globe className="h-4 w-4 text-violet-400" />,
+      icon: <Globe className="h-4 w-4 text-sky-400" />,
       run: () => onNavigate('endpoints'),
     },
     {
@@ -93,7 +93,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       group: L('Infrastructure', 'Infrastruktur'),
       label: L('Compute & Processes — CPU, RAM, Cores & Processes', 'Komputasi & Proses — CPU, RAM, Core & Proses Aktif'),
       hint: L('Infrastructure', 'Infrastruktur'),
-      icon: <Cpu className="h-4 w-4 text-violet-400" />,
+      icon: <Cpu className="h-4 w-4 text-sky-400" />,
       run: () => onNavigate('compute'),
     },
     {
@@ -180,7 +180,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       group: L('Quick Actions', 'Aksi Cepat'),
       label: L('Run All Endpoint & SSL Checks Now', 'Uji Ulang Semua Endpoint & SSL Sekarang'),
       hint: 'HTTPS + TLS',
-      icon: <Globe className="h-4 w-4 text-violet-400" />,
+      icon: <Globe className="h-4 w-4 text-sky-400" />,
       run: () => onRunAction('probe_all'),
     },
   ]

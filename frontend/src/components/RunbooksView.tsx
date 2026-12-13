@@ -165,7 +165,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
               'Verify instant alert delivery path from Hub to your configured Telegram chat.',
               'Verifikasi pengiriman notifikasi peringatan instan dari server ke bot Telegram.'
             )}
-            icon={<BellRing className="h-4 w-4 text-violet-400" />}
+            icon={<BellRing className="h-4 w-4 text-sky-400" />}
             busy={busyKey === 'test-tg'}
             onRun={() =>
               runOp('test-tg', 'test-telegram', botUsername ? `@${botUsername}` : 'telegram', async () => {
@@ -218,7 +218,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
       {/* 2. Per-Node Maintenance */}
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-          <Server className="h-3.5 w-3.5 text-violet-400" />
+          <Server className="h-3.5 w-3.5 text-sky-400" />
           {L('Per-Server Controls', 'Kontrol Per Server')}
         </h2>
 
@@ -226,7 +226,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
           <div className="aurora-card-interactive rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                <Play className="h-4 w-4 text-violet-400" />
+                <Play className="h-4 w-4 text-sky-400" />
                 <span>{L('Test & Reload Nginx', 'Uji & Muat Ulang Nginx')}</span>
               </div>
               <p className="text-xs text-[var(--text-muted)] leading-relaxed">

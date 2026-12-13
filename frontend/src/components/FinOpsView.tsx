@@ -618,7 +618,7 @@ const TenancyPanel: React.FC<{
                             width: `${usedPct}%`,
                             background: isOver
                               ? '#f43f5e'
-                              : 'linear-gradient(90deg, #a855f7, #06b6d4)',
+                              : 'linear-gradient(90deg, #e2e8f0, #38bdf8)',
                           }}
                           title={`${L('Used:', 'Terpakai:')} ${r.cells[1]}`}
                         />

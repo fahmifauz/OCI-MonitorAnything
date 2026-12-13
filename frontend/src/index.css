@@ -5,30 +5,34 @@
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --bg-canvas: #070913;
-    --bg-sidebar: #0a0d1a;
-    --bg-surface: #0e1222;
-    --bg-elevated: #141a2e;
-    --bg-overlay: #0c1020;
-    --border-subtle: rgba(148, 163, 184, 0.12);
-    --border-strong: rgba(139, 92, 246, 0.32);
-    --border-card-hover: rgba(148, 163, 184, 0.24);
+    /* Obsidian Platinum Cyan — Enterprise Luxury Dark */
+    --bg-canvas: #07090e;
+    --bg-sidebar: #0a0c13;
+    --bg-surface: #0e121b;
+    --bg-elevated: #141925;
+    --bg-overlay: #0c1018;
+    --border-subtle: rgba(203, 213, 225, 0.10);
+    --border-sheen: rgba(226, 232, 240, 0.16);
+    --border-strong: rgba(56, 189, 248, 0.34);
+    --border-card-hover: rgba(226, 232, 240, 0.24);
     --text-primary: #f8fafc;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
+    --text-secondary: #cbd5e1;
+    --text-muted: #7c8a9e;
   }
 
   html.light {
-    --bg-canvas: #f5f7fb;
+    /* Arctic Platinum Cyan — Architectural Light */
+    --bg-canvas: #f5f7fa;
     --bg-sidebar: #ffffff;
     --bg-surface: #ffffff;
-    --bg-elevated: #f8fafc;
+    --bg-elevated: #f1f5f9;
     --bg-overlay: #ffffff;
     --border-subtle: rgba(15, 23, 42, 0.08);
-    --border-strong: rgba(124, 58, 237, 0.28);
+    --border-sheen: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(2, 132, 199, 0.30);
     --border-card-hover: rgba(15, 23, 42, 0.18);
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
+    --text-primary: #09090b;
+    --text-secondary: #334155;
     --text-muted: #64748b;
   }
 
@@ -46,19 +50,19 @@
   }
 }
 
-/* Lightweight static top glow — NO background-attachment: fixed (60fps mobile scroll!) */
+/* Restrained static Platinum + Ice-Cyan top ambient sheen (60fps mobile scroll!) */
 .aurora-canvas {
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(640px 260px at 18% 0%, rgba(139, 92, 246, 0.11), transparent 70%),
-    radial-gradient(640px 260px at 84% 0%, rgba(6, 182, 212, 0.09), transparent 70%);
+    radial-gradient(680px 260px at 16% 0%, rgba(226, 232, 240, 0.055), transparent 70%),
+    radial-gradient(680px 280px at 84% 0%, rgba(56, 189, 248, 0.085), transparent 70%);
   background-repeat: no-repeat;
 }
 
 html.light .aurora-canvas {
   background-image:
-    radial-gradient(640px 240px at 18% 0%, rgba(139, 92, 246, 0.05), transparent 70%),
-    radial-gradient(640px 240px at 84% 0%, rgba(6, 182, 212, 0.05), transparent 70%);
+    radial-gradient(680px 240px at 16% 0%, rgba(15, 23, 42, 0.03), transparent 70%),
+    radial-gradient(680px 240px at 84% 0%, rgba(14, 165, 233, 0.055), transparent 70%);
 }
 
 .aurora-sidebar {
@@ -66,15 +70,17 @@ html.light .aurora-canvas {
   border-right: 1px solid var(--border-subtle);
 }
 
-/* Crisp flat cards — zero heavy GPU shadows, ultra-clean hairline borders */
+/* Precision anodized obsidian cards with subtle 1px platinum top sheen */
 .aurora-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  border-top-color: var(--border-sheen);
 }
 
 .aurora-card-interactive {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  border-top-color: var(--border-sheen);
   transition: border-color 140ms ease;
 }
 
@@ -90,7 +96,7 @@ html.light .aurora-canvas {
 .aurora-overlay {
   background-color: var(--bg-overlay);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.68);
 }
 
 html.light .aurora-overlay {
@@ -98,16 +104,16 @@ html.light .aurora-overlay {
 }
 
 .nav-active-pill {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.16), rgba(6, 182, 212, 0.09));
-  border: 1px solid rgba(139, 92, 246, 0.28);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(226, 232, 240, 0.04));
+  border: 1px solid rgba(56, 189, 248, 0.28);
   color: var(--text-primary);
   position: relative;
 }
 
 html.light .nav-active-pill {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.11), rgba(6, 182, 212, 0.08));
-  border: 1px solid rgba(124, 58, 237, 0.24);
-  color: #0f172a;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.11), rgba(15, 23, 42, 0.03));
+  border: 1px solid rgba(2, 132, 199, 0.26);
+  color: #09090b;
 }
 
 .nav-active-pill::before {
@@ -118,7 +124,11 @@ html.light .nav-active-pill {
   bottom: 7px;
   width: 2.5px;
   border-radius: 99px;
-  background: linear-gradient(180deg, #a855f7, #06b6d4);
+  background: linear-gradient(180deg, #f8fafc, #38bdf8);
+}
+
+html.light .nav-active-pill::before {
+  background: linear-gradient(180deg, #09090b, #0284c7);
 }
 
 .pb-safe {
@@ -126,29 +136,32 @@ html.light .nav-active-pill {
 }
 
 .aurora-btn-primary {
-  background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+  background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
   color: #ffffff;
   font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 .aurora-btn-primary:hover {
-  opacity: 0.92;
+  filter: brightness(1.06);
 }
 
 .subtab-active {
-  background-color: rgba(148, 163, 184, 0.16);
+  background-color: rgba(203, 213, 225, 0.15);
   color: var(--text-primary);
   font-weight: 600;
 }
 
 html.light .subtab-active {
-  background-color: #0f172a;
+  background-color: #09090b;
   color: #ffffff;
 }
 
 /* Crisp WCAG AA+ contrast in Light Mode for accent text */
 html.light .text-cyan-300,
-html.light .text-cyan-400 {
-  color: #0e7490;
+html.light .text-cyan-400,
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: #0369a1;
 }
 html.light .text-emerald-400 {
   color: #047857;
@@ -156,8 +169,8 @@ html.light .text-emerald-400 {
 html.light .text-amber-400 {
   color: #b45309;
 }
-html.light .text-violet-400 {
-  color: #6d28d9;
+html.light .text-slate-300 {
+  color: #334155;
 }
 
 .tabular {
@@ -176,7 +189,7 @@ html.light .text-violet-400 {
   transition: background-color 120ms ease;
 }
 .hover-row:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(226, 232, 240, 0.045);
 }
 html.light .hover-row:hover {
   background-color: rgba(15, 23, 42, 0.045);
@@ -185,7 +198,7 @@ html.light .hover-row:hover {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline: 2px solid rgba(56, 189, 248, 0.58);
   outline-offset: 1px;
 }
 
@@ -197,6 +210,6 @@ select:focus-visible {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.24);
+  background: rgba(203, 213, 225, 0.22);
   border-radius: 9999px;
 }

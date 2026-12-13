@@ -27,25 +27,25 @@ const (
 )
 
 var (
-	// Modern Linear / Vercel Obsidian Glass palette
-	colCanvas    = color.RGBA{8, 10, 18, 255}     // #080a12 deep obsidian
-	colCard      = color.RGBA{15, 19, 32, 255}    // #0f1320 glass card surface
-	colCardSheen = color.RGBA{96, 122, 178, 255}  // subtle top edge glass highlight
-	colElevated  = color.RGBA{22, 28, 46, 255}    // #161c2e elevated chip
-	colBorder    = color.RGBA{34, 43, 66, 255}    // #222b42 subtle hairline
-	colGrid      = color.RGBA{26, 33, 52, 255}    // #1a2134 whisper-soft grid
-	colTextPri   = color.RGBA{248, 250, 252, 255} // #f8fafc
-	colTextSec   = color.RGBA{148, 163, 184, 255} // #94a3b8
-	colTextMuted = color.RGBA{100, 116, 139, 255} // #64748b
-	colTextDim   = color.RGBA{71, 85, 105, 255}   // #475569
+	// Obsidian Platinum Cyan — Luxury Enterprise Palette
+	colCanvas    = color.RGBA{7, 9, 14, 255}      // #07090e anodized obsidian
+	colCard      = color.RGBA{14, 18, 27, 255}    // #0e121b graphite glass card
+	colCardSheen = color.RGBA{203, 213, 225, 255} // brushed platinum top highlight
+	colElevated  = color.RGBA{20, 25, 37, 255}    // #141925 elevated chip
+	colBorder    = color.RGBA{34, 42, 58, 255}    // #222a3a hairline border
+	colGrid      = color.RGBA{24, 31, 46, 255}    // #181f2e subtle grid
+	colTextPri   = color.RGBA{248, 250, 252, 255} // #f8fafc pure platinum
+	colTextSec   = color.RGBA{203, 213, 225, 255} // #cbd5e1 brushed silver
+	colTextMuted = color.RGBA{124, 138, 158, 255} // #7c8a9e cool muted slate
+	colTextDim   = color.RGBA{78, 92, 112, 255}   // #4e5c70 micro footer
 
-	colCyan    = color.RGBA{34, 211, 238, 255}  // #22d3ee luminous cyan
-	colViolet  = color.RGBA{168, 85, 247, 255}  // #a855f7 vibrant violet
-	colEmerald = color.RGBA{16, 185, 129, 255}  // #10b981 crisp emerald
-	colSky     = color.RGBA{56, 189, 248, 255}  // #38bdf8 bright sky
-	colAmber   = color.RGBA{245, 158, 11, 255}  // #f59e0b amber
-	colRose    = color.RGBA{244, 63, 94, 255}   // #f43f5e rose
-	colTrack   = color.RGBA{30, 41, 59, 255}    // subtle track
+	colCyan     = color.RGBA{56, 189, 248, 255}  // #38bdf8 surgical ice-cyan
+	colPlatinum = color.RGBA{203, 213, 225, 255} // #cbd5e1 brushed platinum silver
+	colTeal     = color.RGBA{34, 211, 238, 255}  // #22d3ee crisp aqua-cyan
+	colSilver   = color.RGBA{148, 163, 184, 255} // #94a3b8 satin titanium
+	colEmerald  = color.RGBA{16, 185, 129, 255}  // #10b981 semantic healthy
+	colAmber    = color.RGBA{245, 158, 11, 255}  // #f59e0b semantic warning
+	colRose     = color.RGBA{244, 63, 94, 255}   // #f43f5e semantic critical
 )
 
 type fontBank struct {
@@ -136,14 +136,19 @@ func getBaseCanvas(fb *fontBank) *image.RGBA {
 		img := image.NewRGBA(image.Rect(0, 0, chartCanvasW, chartCanvasH))
 		draw.Draw(img, img.Bounds(), &image.Uniform{colCanvas}, image.Point{}, draw.Src)
 
-		// Soft ambient aurora glows
-		drawRadialGlow(img, 180, -30, 520, 280, colCyan, 0.11)
-		drawRadialGlow(img, 940, 120, 480, 290, colViolet, 0.10)
-		drawRadialGlow(img, 860, chartCanvasH+20, 520, 260, colEmerald, 0.07)
+		// Restrained Platinum + Ice-Cyan ambient mist
+		drawRadialGlow(img, 180, -30, 540, 270, colPlatinum, 0.065)
+		drawRadialGlow(img, 940, 90, 500, 280, colCyan, 0.095)
+		drawRadialGlow(img, 840, chartCanvasH+20, 500, 240, colTeal, 0.055)
 
-		// Modern rounded brand emblem (top-left)
-		drawGradientRoundedRect(img, 36, 26, 46, 46, 13, colViolet, colCyan)
-		drawTextCenter(img, fb.face("sb", 25), "O", 36+23, 58, colTextPri)
+		// Official Zenith Taper (#20) brand emblem (top-left)
+		if logoImg, err := png.Decode(bytes.NewReader(embeddedLogoMarkPNG)); err == nil {
+			b := logoImg.Bounds()
+			draw.Draw(img, image.Rect(36, 25, 36+b.Dx(), 25+b.Dy()), logoImg, b.Min, draw.Over)
+		} else {
+			drawRoundedBox(img, 36, 25, 48, 48, 13, colElevated, colBorder)
+			drawTextCenter(img, fb.face("sb", 24), "O", 36+24, 57, colTextPri)
+		}
 
 		// Two large vertical glass hero cards (CPU & Memory)
 		drawGlassCard(img, 36, 98, chartCanvasW-72, 342, 22)
@@ -214,8 +219,8 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 		baseTS[i] = pt.TS
 	}
 
-	cpuColors := []color.RGBA{colCyan, colViolet, colEmerald, colAmber}
-	ramColors := []color.RGBA{colEmerald, colSky, colViolet, colAmber}
+	cpuColors := []color.RGBA{colCyan, colPlatinum, colEmerald, colAmber}
+	ramColors := []color.RGBA{colTeal, colSilver, colEmerald, colAmber}
 	cpuSeries := make([]chartSeries, 0, len(nodeIDs))
 	ramSeries := make([]chartSeries, 0, len(nodeIDs))
 	for i, id := range nodeIDs {
@@ -248,7 +253,7 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 	// 3. Draw Hero Card 1 (CPU) & Hero Card 2 (Memory)
 	cardW := chartCanvasW - 72
 	drawHeroChartCard(img, fb, 36, 98, cardW, 342, L("CPU Utilization", "Penggunaan CPU"), cpuSub, colCyan, baseTS, cpuSeries, "%", true)
-	drawHeroChartCard(img, fb, 36, 458, cardW, 342, L("Memory Utilization", "Penggunaan Memori"), ramSub, colEmerald, baseTS, ramSeries, "%", true)
+	drawHeroChartCard(img, fb, 36, 458, cardW, 342, L("Memory Utilization", "Penggunaan Memori"), ramSub, colPlatinum, baseTS, ramSeries, "%", true)
 
 	// 4. Minimal Micro-Footer (y=822)
 	curr := snap.Summary.Currency
@@ -704,8 +709,8 @@ func drawPolylineStroke(img *image.RGBA, pts []fPoint, half float32, col color.N
 
 func drawGlassCard(img *image.RGBA, x, y, w, h, r int) {
 	drawRoundedBox(img, x, y, w, h, r, colCard, colBorder)
-	// Subtle 1px top-edge glass sheen (Linear / Vercel dark card polish)
-	sheen := blendColor(colBorder, colCardSheen, 0.48)
+	// Subtle 1px brushed platinum top-edge sheen
+	sheen := blendColor(colBorder, colCardSheen, 0.28)
 	if w > 2*r+4 {
 		drawHLine(img, x+r+2, x+w-r-3, y, sheen)
 	}

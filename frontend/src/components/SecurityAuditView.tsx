@@ -134,7 +134,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Fail2ban Banned', 'Blokir Fail2ban')}
           </div>
-          <div className="text-xl font-bold font-mono text-violet-400 mt-1">{totalBanned}</div>
+          <div className="text-xl font-bold font-mono text-sky-300 mt-1">{totalBanned}</div>
         </div>
         <div className="aurora-card rounded-2xl p-4 col-span-2 lg:col-span-1">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
@@ -247,7 +247,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
       <section className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-            <Shield className="h-3.5 w-3.5 text-violet-400" />
+            <Shield className="h-3.5 w-3.5 text-sky-400" />
             {L('Host Security Inspector', 'Detail Keamanan Server')}
           </h3>
 

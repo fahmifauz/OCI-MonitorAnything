@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-react'
 import { api } from '../lib/api'
 import { useI18n } from '../lib/i18n'
+import { BrandMark } from './BrandMark'
 
 export const LoginView: React.FC<{
   appName?: string
@@ -33,9 +34,7 @@ export const LoginView: React.FC<{
     <div className="min-h-screen aurora-canvas flex items-center justify-center px-5 py-10">
       <div className="w-full max-w-[390px] space-y-5">
         <div className="flex items-center gap-3.5 px-0.5">
-          <div className="h-11 w-11 rounded-xl aurora-btn-primary flex items-center justify-center text-base font-bold shrink-0">
-            O
-          </div>
+          <BrandMark size={44} />
           <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] leading-tight truncate">
               {appName}

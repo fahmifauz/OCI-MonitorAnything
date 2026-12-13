@@ -97,7 +97,7 @@ export const AddNodeModal: React.FC<AddNodeModalProps> = ({ open, onClose }) => 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-              <Terminal className="h-3.5 w-3.5 text-violet-400" />
+              <Terminal className="h-3.5 w-3.5 text-sky-400" />
               {L('Run on the new server (SSH as root)', 'Jalankan di server baru (SSH sebagai root)')}
             </span>
             <button

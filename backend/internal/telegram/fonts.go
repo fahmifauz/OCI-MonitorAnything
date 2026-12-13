@@ -18,3 +18,6 @@ var fontMonoRegular []byte
 
 //go:embed fonts/JetBrainsMono-Bold.ttf
 var fontMonoBold []byte
+
+//go:embed fonts/logo-mark.png
+var embeddedLogoMarkPNG []byte

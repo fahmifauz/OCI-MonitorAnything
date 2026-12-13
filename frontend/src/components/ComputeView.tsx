@@ -30,8 +30,8 @@ interface ComputeViewProps {
 }
 
 const RANGES = ['15m', '1h', '6h', '24h', '7d', '30d'] as const
-const CPU_COLORS = ['#06b6d4', '#a855f7', '#10b981', '#f59e0b']
-const RAM_COLORS = ['#10b981', '#38bdf8', '#a855f7', '#f59e0b']
+const CPU_COLORS = ['#38bdf8', '#cbd5e1', '#2dd4bf', '#f59e0b']
+const RAM_COLORS = ['#22d3ee', '#94a3b8', '#34d399', '#f59e0b']
 
 function alignNearest(
   baseTs: number[],
@@ -308,7 +308,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
 
                     <div className="space-y-2">
                       <div>
-                        <div className="text-xl sm:text-2xl font-bold font-mono text-violet-400 leading-none">
+                        <div className="text-xl sm:text-2xl font-bold font-mono text-sky-300 leading-none">
                           {nm ? `${nm.ram_pct.toFixed(1)}%` : '—'}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1.5 truncate">
@@ -502,7 +502,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                   }
                 />
                 <TelemetryTile
-                  icon={<MemoryStick className="h-3.5 w-3.5 text-violet-400" />}
+                  icon={<MemoryStick className="h-3.5 w-3.5 text-sky-400" />}
                   label={L('Memory', 'Memori')}
                   value={
                     m
@@ -545,7 +545,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                 fixedMax={100}
                 series={[
                   { key: 'cpu', label: 'CPU', color: '#06b6d4', values: singleChart.cpu, format: (v) => `${v.toFixed(1)}%` },
-                  { key: 'ram', label: 'RAM', color: '#a855f7', values: singleChart.ram, format: (v) => `${v.toFixed(1)}%` },
+                  { key: 'ram', label: 'RAM', color: '#cbd5e1', values: singleChart.ram, format: (v) => `${v.toFixed(1)}%` },
                 ]}
               />
               <EnterpriseChart
