@@ -970,6 +970,18 @@ func (c *Collector) GetUnitLogs(ctx context.Context, req protocol.RPCLogsRequest
 	if unit == "" || !validUnitRe.MatchString(unit) {
 		return protocol.RPCLogsResponse{}, fmt.Errorf("invalid unit name")
 	}
+	// Only units this agent is configured to watch may be read, not arbitrary
+	// journal units on the host.
+	allowed := false
+	for _, u := range c.managedUnits {
+		if u.Unit == unit {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return protocol.RPCLogsResponse{}, fmt.Errorf("unit %q is not in the watched allowlist", unit)
+	}
 	lines := req.Lines
 	if lines <= 0 {
 		lines = 100
@@ -1115,4 +1127,3 @@ func (c *Collector) JournalVacuum(ctx context.Context) protocol.RPCRunbookRespon
 		Output: strings.TrimSpace(string(out)),
 	}
 }
-

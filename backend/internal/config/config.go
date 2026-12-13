@@ -20,6 +20,7 @@ type HubConfig struct {
 	PanelUser       string
 	PanelPassword   string
 	AgentToken      string
+	AgentTokens     map[string]string // optional per-node tokens, nodeID -> token
 	CookieSecure    bool
 	Lang            string // "en" or "id"
 	Timezone        string // IANA tz name, e.g. "UTC", "Asia/Jakarta"
@@ -147,6 +148,8 @@ func LoadHub(demoMode bool, demoNodes int) HubConfig {
 
 	bind := envOr("HUB_BIND", envOr("HUB_LISTEN", "127.0.0.1:9105"))
 
+	agentTokens := ParseAgentTokens(os.Getenv("AGENT_TOKENS"))
+
 	return HubConfig{
 		Bind:            bind,
 		DBPath:          envOr("DB_PATH", "/var/lib/oci-monitor-anything/hub.db"),
@@ -156,6 +159,7 @@ func LoadHub(demoMode bool, demoNodes int) HubConfig {
 		PanelUser:       envOr("PANEL_USER", "admin"),
 		PanelPassword:   panelPass,
 		AgentToken:      strings.TrimSpace(os.Getenv("AGENT_TOKEN")),
+		AgentTokens:     agentTokens,
 		CookieSecure:    cookieSecure,
 		Lang:            lang,
 		Timezone:        tzName,
@@ -172,4 +176,19 @@ func LoadHub(demoMode bool, demoNodes int) HubConfig {
 		DemoMode:        demoMode,
 		DemoNodes:       demoNodes,
 	}
+}
+
+// ParseAgentTokens parses AGENT_TOKENS="node-a=token1,node-b=token2" into a
+// per-node token map. Per-node tokens limit blast radius: one leaked agent
+// token can no longer impersonate every other node. The shared AGENT_TOKEN
+// keeps working for nodes without a specific entry (backward compatible).
+func ParseAgentTokens(raw string) map[string]string {
+	out := make(map[string]string)
+	for _, part := range strings.Split(raw, ",") {
+		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
+		if len(kv) == 2 && strings.TrimSpace(kv[0]) != "" && strings.TrimSpace(kv[1]) != "" {
+			out[strings.TrimSpace(kv[0])] = strings.TrimSpace(kv[1])
+		}
+	}
+	return out
 }

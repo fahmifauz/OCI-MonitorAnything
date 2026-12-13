@@ -5,7 +5,10 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,8 +23,61 @@ type Prober struct {
 	onDone func([]protocol.ProbeView)
 }
 
+// allowPrivateProbes reports whether probes may target private/loopback
+// addresses. Default off: a probe URL must not become an SSRF lever into
+// cloud metadata (169.254.169.254) or LAN services. Set
+// ALLOW_PRIVATE_PROBES=1 only if you intentionally probe internal hosts.
+func allowPrivateProbes() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("ALLOW_PRIVATE_PROBES"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+func isBlockedProbeIP(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+}
+
+// guardedDialContext resolves the host itself, rejects blocked addresses,
+// and dials the validated IP directly so DNS rebinding between check and
+// connect cannot swap in a private address. Redirects go through the same
+// dialer, so they are covered too.
+func guardedDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	dialer := &net.Dialer{Timeout: 8 * time.Second}
+	if allowPrivateProbes() {
+		return dialer.DialContext(ctx, network, addr)
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var lastErr error
+	for _, ipa := range ips {
+		if isBlockedProbeIP(ipa.IP) {
+			lastErr = fmt.Errorf("probe target %s resolves to blocked address %s", host, ipa.IP)
+			continue
+		}
+		conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ipa.IP.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("probe target %s did not resolve", host)
+	}
+	return nil, lastErr
+}
+
 func New(st *store.Store, onDone func([]protocol.ProbeView)) *Prober {
 	tr := &http.Transport{
+		DialContext: guardedDialContext,
 		TLSClientConfig: &tls.Config{
 			MinVersion: tls.VersionTLS12,
 		},

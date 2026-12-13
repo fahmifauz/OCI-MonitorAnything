@@ -254,6 +254,15 @@ ExecStart=${INSTALL_BIN}/oci-noc-hub
 Restart=always
 RestartSec=3
 LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/oci-monitor-anything
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
 
 [Install]
 WantedBy=multi-user.target
@@ -276,6 +285,12 @@ ExecStart=${INSTALL_BIN}/oci-noc-agent
 Restart=always
 RestartSec=4
 LimitNOFILE=16384
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
 
 [Install]
 WantedBy=multi-user.target
@@ -292,13 +307,31 @@ setup_caddy_https() {
     curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
     apt-get update -qq && apt-get install -y -qq caddy >/dev/null
   fi
-  cat > /etc/caddy/Caddyfile <<EOF
+  # Append our site block instead of overwriting an existing Caddyfile that
+  # may serve other sites. Back it up first either way.
+  if [[ -f /etc/caddy/Caddyfile ]]; then
+    cp -a /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak-$(date +%Y%m%d-%H%M%S)"
+    if grep -q "^${dom} " /etc/caddy/Caddyfile; then
+      warn "Caddyfile already has a ${dom} block; leaving it untouched"
+    else
+      cat >> /etc/caddy/Caddyfile <<EOF
+
 ${dom} {
     reverse_proxy 127.0.0.1:9105 {
         flush_interval -1
     }
 }
 EOF
+    fi
+  else
+    cat > /etc/caddy/Caddyfile <<EOF
+${dom} {
+    reverse_proxy 127.0.0.1:9105 {
+        flush_interval -1
+    }
+}
+EOF
+  fi
   systemctl enable --now caddy
   systemctl reload caddy || systemctl restart caddy
   ok "Caddy Auto-HTTPS configured for https://${dom}"
@@ -487,7 +520,14 @@ if [[ "$WANT_HUB" -eq 1 ]]; then
   echo -e "  ${BOLD}Add Another OCI Server (Multi-Instance):${NC}"
   WS_PUBLIC="${PORTAL_URL/#https:\/\//wss://}/api/agent/ws"
   WS_PUBLIC="${WS_PUBLIC/#http:\/\//ws://}"
-  echo -e "  ${CYAN}curl -fsSL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | sudo bash -s -- --mode agent --hub-ws ${WS_PUBLIC} --token ${AGENT_TOKEN}${NC}"
+  # Keep the shared token out of terminal scrollback/logs: store the ready
+  # command in a root-only file and print only its path.
+  ADD_NODE_FILE="${ETC_DIR}/add-node-command.txt"
+  printf 'curl -fsSL https://raw.githubusercontent.com/%s/main/scripts/install.sh | sudo bash -s -- --mode agent --hub-ws %s --token %s\n' \
+    "${REPO}" "${WS_PUBLIC}" "${AGENT_TOKEN}" > "${ADD_NODE_FILE}"
+  chmod 600 "${ADD_NODE_FILE}"
+  echo -e "  Ready-to-run command saved (root-only): ${CYAN}${ADD_NODE_FILE}${NC}"
+  echo -e "  It contains the agent token; do not paste it into chats or tickets."
 fi
 if [[ "$WANT_AGENT" -eq 1 ]]; then
   echo ""

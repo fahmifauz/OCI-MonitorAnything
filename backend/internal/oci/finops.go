@@ -823,7 +823,9 @@ func fetchA1MonthlyHoursRaw(ctx context.Context, client usageapi.UsageapiClient,
 
 // BuildA1HoursSection formats monthly A1 compute hours with accurate end-of-month projection.
 // When active running A1 capacity is known, projects exact 24/7 burn through month-end (UTC):
-//   projected = used + (runningCapacity * remainingHoursInMonth)
+//
+//	projected = used + (runningCapacity * remainingHoursInMonth)
+//
 // Falls back to linear month-to-date extrapolation only when active capacity is unavailable.
 func BuildA1HoursSection(ocpuH, gbH, runningOCPU, runningRAM, ocpuLim, gbLim float64, now time.Time) *protocol.FinOpsSection {
 	if ocpuH == 0 && gbH == 0 {
@@ -1177,15 +1179,10 @@ func upsertBudgetWithClient(ctx context.Context, client budget.BudgetClient, ten
 		budgetName = DefaultBudgetName
 	}
 
-	if len(listResp.Items) > 0 {
-		// Prefer matching name or first active budget
-		target := listResp.Items[0]
-		for _, it := range listResp.Items {
-			if it.DisplayName != nil && (*it.DisplayName == budgetName || *it.DisplayName == DefaultBudgetName || *it.DisplayName == "always-free-guard") {
-				target = it
-				break
-			}
-		}
+	// Only ever update a budget this tool owns (matching name). If the tenancy
+	// has other budgets but none of ours, create a new one instead of
+	// overwriting somebody else's budget amount and alert recipients.
+	if target := pickOwnedBudget(listResp.Items, budgetName); target != nil {
 		budgetID = derefStr(target.Id)
 		budgetName = derefStr(target.DisplayName)
 		_, err = client.UpdateBudget(cctx, budget.UpdateBudgetRequest{
@@ -1223,9 +1220,13 @@ func upsertBudgetWithClient(ctx context.Context, client budget.BudgetClient, ten
 		return nil, fmt.Errorf("list alert rules: %w", err)
 	}
 
+	// Same ownership rule for alert rules: only update our own named rule,
+	// otherwise add a new rule and leave existing recipients untouched.
 	var activeRule *budget.AlertRuleSummary
 	for i := range rulesResp.Items {
-		if rulesResp.Items[i].LifecycleState == budget.LifecycleStateActive {
+		if rulesResp.Items[i].LifecycleState == budget.LifecycleStateActive &&
+			rulesResp.Items[i].DisplayName != nil &&
+			*rulesResp.Items[i].DisplayName == DefaultAlertRuleName {
 			activeRule = &rulesResp.Items[i]
 			break
 		}
@@ -1284,6 +1285,20 @@ func upsertBudgetWithClient(ctx context.Context, client budget.BudgetClient, ten
 	}, nil
 }
 
+// pickOwnedBudget returns the existing budget this tool may update: one whose
+// display name matches the requested name, the default guard name, or the
+// legacy guard name. It returns nil when no owned budget exists, in which
+// case the caller must create a new budget rather than adopt a foreign one.
+func pickOwnedBudget(items []budget.BudgetSummary, budgetName string) *budget.BudgetSummary {
+	for i := range items {
+		name := derefStr(items[i].DisplayName)
+		if name == budgetName || name == DefaultBudgetName || name == "always-free-guard" {
+			return &items[i]
+		}
+	}
+	return nil
+}
+
 func detectConsoleEmail(ctx context.Context, prov common.ConfigurationProvider, region, tenancy string) string {
 	client, err := identity.NewIdentityClientWithConfigurationProvider(prov)
 	if err != nil {
@@ -1301,18 +1316,29 @@ func detectConsoleEmail(ctx context.Context, prov common.ConfigurationProvider, 
 	if err != nil {
 		return ""
 	}
+	// Only auto-detect when exactly one active user has an email. With several
+	// users the first one is arbitrary, so require BUDGET_EMAIL instead of
+	// sending spend alerts to a possibly wrong person.
+	found := ""
 	for _, u := range resp.Items {
 		if u.LifecycleState != identity.UserLifecycleStateActive {
 			continue
 		}
+		email := ""
 		if u.Email != nil && strings.Contains(*u.Email, "@") {
-			return strings.TrimSpace(*u.Email)
+			email = strings.TrimSpace(*u.Email)
+		} else if u.Name != nil && strings.Contains(*u.Name, "@") {
+			email = strings.TrimSpace(*u.Name)
 		}
-		if u.Name != nil && strings.Contains(*u.Name, "@") {
-			return strings.TrimSpace(*u.Name)
+		if email == "" {
+			continue
 		}
+		if found != "" && found != email {
+			return ""
+		}
+		found = email
 	}
-	return ""
+	return found
 }
 
 func derefStr(p *string) string {

@@ -28,3 +28,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - `scripts/install.sh` supporting `--mode all-in-one | hub | agent`, `--upgrade` (SQLite WAL backup + SHA256 verify), and 3 network exposure modes (`proxy`, `caddy`, `local`).
   - Pre-built multi-arch Docker image (`ghcr.io/whxxyu/oci-monitor-anything:latest`, `linux/arm64` & `linux/amd64`), `docker-compose.yml` (All-in-One Hub + Agent), `docker-compose.agent.yml` (secondary nodes), and GitHub Actions CI/Release pipelines.
   - Dedicated `AGENTS.md` playbook for AI coding and infrastructure agents.
+
+## Fork hardening (fahmifauz, 2026-12-14)
+
+- Budget upsert no longer adopts/overwrites a foreign budget or alert rule;
+  it only updates its own named guard, otherwise creates a new one. Console
+  email auto-detect only fires when unambiguous (single active user).
+- Login rate limiting ignores spoofed forwarded headers from public peers
+  (trusted only from loopback/private proxies or TRUST_PROXY_HEADERS=1).
+- Session tokens are SHA-256 hashed at rest; existing sessions need one
+  re-login after upgrade.
+- Optional per-node agent tokens via AGENT_TOKENS (shared AGENT_TOKEN still
+  works for nodes without a specific entry).
+- Journal log reads limited to watched units; probes block private/loopback/
+  metadata targets by default (ALLOW_PRIVATE_PROBES=1 to opt in), including
+  redirect and DNS-rebinding paths.
+- CSP + HSTS headers; frame-ancestors allows Telegram Web for the Mini App.
+- Docker: hub runs unprivileged (uid 10001, read-only, cap-drop ALL), compose
+  requires PANEL_PASSWORD/AGENT_TOKEN (no insecure defaults), demo binds
+  loopback only.
+- systemd units gain sandboxing flags; installer appends to an existing
+  Caddyfile (with backup) instead of overwriting it, and keeps the agent
+  token out of terminal output.
+- Frontend: non-default views are lazy-loaded (main bundle 470 kB -> 316 kB,
+  gzip 126 kB -> 94 kB).
+- Tests for auth IP handling, budget ownership, probe IP guard, per-node
+  token parsing, and session hashing; Dependabot added for Go, npm,
+  Actions, and Docker.

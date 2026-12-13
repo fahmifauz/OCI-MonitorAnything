@@ -35,8 +35,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=go-builder /out/oci-noc-hub /usr/local/bin/oci-noc-hub
 COPY --from=go-builder /out/oci-noc-agent /usr/local/bin/oci-noc-agent
-RUN mkdir -p /var/lib/oci-monitor-anything
+RUN groupadd --gid 10001 oci-noc \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin oci-noc \
+    && mkdir -p /var/lib/oci-monitor-anything \
+    && chown 10001:10001 /var/lib/oci-monitor-anything
 WORKDIR /var/lib/oci-monitor-anything
+# Hub (default entrypoint) runs unprivileged. The agent compose service
+# overrides user to root because it needs host pid/net telemetry + IMDS.
+USER 10001:10001
 EXPOSE 9105
 VOLUME ["/var/lib/oci-monitor-anything"]
 ENTRYPOINT ["/usr/local/bin/oci-noc-hub"]

@@ -1,7 +1,9 @@
 package store
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -711,28 +713,37 @@ FROM audit_logs ORDER BY ts DESC LIMIT ?`, limit)
 	return out, rows.Err()
 }
 
+// hashSessionToken stores only a SHA-256 digest of the session token, so a
+// leaked hub.db does not hand out live sessions. Note: sessions created by
+// older versions (plaintext) stop validating after upgrade; users log in
+// again once.
+func hashSessionToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
 func (s *Store) CreateSession(token, username, ip, ua string, expiresAt int64) error {
 	_, err := s.db.Exec(`INSERT INTO sessions(token, username, expires_at, ip, ua) VALUES(?,?,?,?,?)`,
-		token, username, expiresAt, ip, ua)
+		hashSessionToken(token), username, expiresAt, ip, ua)
 	return err
 }
 
 func (s *Store) ValidateSession(token string) (string, bool) {
 	var user string
 	var exp int64
-	err := s.db.QueryRow(`SELECT username, expires_at FROM sessions WHERE token=?`, token).Scan(&user, &exp)
+	err := s.db.QueryRow(`SELECT username, expires_at FROM sessions WHERE token=?`, hashSessionToken(token)).Scan(&user, &exp)
 	if err != nil {
 		return "", false
 	}
 	if time.Now().Unix() > exp {
-		_, _ = s.db.Exec(`DELETE FROM sessions WHERE token=?`, token)
+		_, _ = s.db.Exec(`DELETE FROM sessions WHERE token=?`, hashSessionToken(token))
 		return "", false
 	}
 	return user, true
 }
 
 func (s *Store) DeleteSession(token string) error {
-	_, err := s.db.Exec(`DELETE FROM sessions WHERE token=?`, token)
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE token=?`, hashSessionToken(token))
 	return err
 }
 

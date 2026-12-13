@@ -4,7 +4,7 @@
 #   ghcr.io/whxxyu/oci-monitor-anything:latest
 #
 # Quick Start (All-in-One on an OCI VM):
-#   1. Change PANEL_PASSWORD and AGENT_TOKEN below (or put them in a .env file)
+#   1. Set PANEL_PASSWORD and AGENT_TOKEN in a .env file (required, no defaults)
 #   2. Run: docker compose up -d
 #   3. Open: http://127.0.0.1:9105 (or your HTTPS reverse proxy domain)
 #
@@ -17,6 +17,10 @@ services:
     image: ghcr.io/whxxyu/oci-monitor-anything:latest
     container_name: oci-monitor-anything-hub
     restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
     environment:
       HUB_BIND: "0.0.0.0:9105"
       DB_PATH: "/var/lib/oci-monitor-anything/hub.db"
@@ -25,8 +29,8 @@ services:
       APP_LANG: "${APP_LANG:-en}"
       TIMEZONE: "${TIMEZONE:-UTC}"
       PANEL_USER: "${PANEL_USER:-admin}"
-      PANEL_PASSWORD: "${PANEL_PASSWORD:-change-this-strong-password}"
-      AGENT_TOKEN: "${AGENT_TOKEN:-change-this-64-char-random-token}"
+      PANEL_PASSWORD: "${PANEL_PASSWORD:?set PANEL_PASSWORD in .env (openssl rand -hex 16)}"
+      AGENT_TOKEN: "${AGENT_TOKEN:?set AGENT_TOKEN in .env (openssl rand -hex 32)}"
       COOKIE_SECURE: "${COOKIE_SECURE:-0}"
       # Optional Telegram Bot & Mini App
       TG_BOT_TOKEN: "${TG_BOT_TOKEN:-}"
@@ -50,6 +54,10 @@ services:
     image: ghcr.io/whxxyu/oci-monitor-anything:latest
     container_name: oci-monitor-anything-agent
     entrypoint: ["/usr/local/bin/oci-noc-agent"]
+    # Agent intentionally runs as root with host pid/net for telemetry and
+    # IMDS instance-principal access. Hub above runs unprivileged.
+    user: "0:0"
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     depends_on:
       hub:
@@ -58,7 +66,7 @@ services:
     pid: host
     environment:
       HUB_WS_URL: "ws://127.0.0.1:${HUB_PORT:-9105}/api/agent/ws"
-      AGENT_TOKEN: "${AGENT_TOKEN:-change-this-64-char-random-token}"
+      AGENT_TOKEN: "${AGENT_TOKEN:?set AGENT_TOKEN in .env (openssl rand -hex 32)}"
       NODE_ID: "${NODE_ID:-}"
       OCI_ACCOUNT_TYPE: "${OCI_ACCOUNT_TYPE:-auto}"
       AUTO_SETUP_BUDGET: "${AUTO_SETUP_BUDGET:-1}"
@@ -78,7 +86,8 @@ services:
       HUB_BIND: "0.0.0.0:9105"
       COOKIE_SECURE: "0"
     ports:
-      - "9105:9105"
+      # Demo login is admin/demo; never expose it beyond this host.
+      - "127.0.0.1:9105:9105"
 
 volumes:
   hub_data:
