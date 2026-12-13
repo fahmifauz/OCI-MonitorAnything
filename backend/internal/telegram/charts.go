@@ -8,7 +8,6 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -22,27 +21,36 @@ import (
 	"oci-monitor-anything/internal/protocol"
 )
 
+const (
+	chartCanvasW = 1080
+	chartCanvasH = 840
+)
+
 var (
-	colCanvas    = color.RGBA{7, 9, 19, 255}      // #070913
-	colCard      = color.RGBA{14, 18, 34, 255}    // #0e1222
-	colElevated  = color.RGBA{20, 26, 46, 255}    // #141a2e
-	colBorder    = color.RGBA{36, 46, 72, 255}    // subtle crisp hairline
-	colGrid      = color.RGBA{30, 39, 62, 255}    // dashed chart grid
+	// Modern Linear / Vercel Obsidian Glass palette
+	colCanvas    = color.RGBA{8, 10, 18, 255}     // #080a12 deep obsidian
+	colCard      = color.RGBA{15, 19, 32, 255}    // #0f1320 glass card surface
+	colCardSheen = color.RGBA{96, 122, 178, 255}  // subtle top edge glass highlight
+	colElevated  = color.RGBA{22, 28, 46, 255}    // #161c2e elevated chip
+	colBorder    = color.RGBA{34, 43, 66, 255}    // #222b42 subtle hairline
+	colGrid      = color.RGBA{26, 33, 52, 255}    // #1a2134 whisper-soft grid
 	colTextPri   = color.RGBA{248, 250, 252, 255} // #f8fafc
 	colTextSec   = color.RGBA{148, 163, 184, 255} // #94a3b8
 	colTextMuted = color.RGBA{100, 116, 139, 255} // #64748b
+	colTextDim   = color.RGBA{71, 85, 105, 255}   // #475569
 
-	colCyan    = color.RGBA{6, 182, 212, 255}   // #06b6d4
-	colViolet  = color.RGBA{168, 85, 247, 255}  // #a855f7
-	colEmerald = color.RGBA{16, 185, 129, 255}  // #10b981
-	colSky     = color.RGBA{56, 189, 248, 255}  // #38bdf8
-	colAmber   = color.RGBA{245, 158, 11, 255}  // #f59e0b
-	colRose    = color.RGBA{244, 63, 94, 255}   // #f43f5e
-	colTrack   = color.RGBA{30, 41, 59, 255}    // meter track
+	colCyan    = color.RGBA{34, 211, 238, 255}  // #22d3ee luminous cyan
+	colViolet  = color.RGBA{168, 85, 247, 255}  // #a855f7 vibrant violet
+	colEmerald = color.RGBA{16, 185, 129, 255}  // #10b981 crisp emerald
+	colSky     = color.RGBA{56, 189, 248, 255}  // #38bdf8 bright sky
+	colAmber   = color.RGBA{245, 158, 11, 255}  // #f59e0b amber
+	colRose    = color.RGBA{244, 63, 94, 255}   // #f43f5e rose
+	colTrack   = color.RGBA{30, 41, 59, 255}    // subtle track
 )
 
 type fontBank struct {
 	sansReg  *opentype.Font
+	sansSemi *opentype.Font
 	sansBold *opentype.Font
 	monoReg  *opentype.Font
 	monoBold *opentype.Font
@@ -58,64 +66,32 @@ var (
 	baseCanvas     *image.RGBA
 )
 
-func getBaseCanvas(fb *fontBank) *image.RGBA {
-	baseCanvasOnce.Do(func() {
-		const W, H = 1200, 760
-		img := image.NewRGBA(image.Rect(0, 0, W, H))
-		draw.Draw(img, img.Bounds(), &image.Uniform{colCanvas}, image.Point{}, draw.Src)
-		drawRadialGlow(img, 240, 0, 420, 200, colViolet, 0.13)
-		drawRadialGlow(img, 980, 0, 420, 200, colCyan, 0.10)
-
-		// Static top brand mark only (subtitle & footer drawn dynamically per config/language)
-		drawGradientRoundedRect(img, 28, 20, 42, 42, 11, colViolet, colCyan)
-		drawTextCenter(img, fb.face("sb", 22), "O", 28+21, 49, colTextPri)
-
-		// Static 4 KPI cards + 2 chart cards + 2 bottom cards
-		kpiY, kpiH, kpiW, gap := 80, 82, 274, 16
-		for i := 0; i < 4; i++ {
-			drawCard(img, 28+i*(kpiW+gap), kpiY, kpiW, kpiH, 14)
-		}
-		colW := 564
-		drawCard(img, 28, 178, colW, 266, 14)
-		drawCard(img, 28+colW+gap, 178, colW, 266, 14)
-		drawCard(img, 28, 460, colW, 258, 14)
-		drawCard(img, 28+colW+gap, 460, colW, 258, 14)
-
-		baseCanvas = img
-	})
-	return baseCanvas
-}
-
-func loadFontFile(paths ...string) (*opentype.Font, error) {
-	for _, p := range paths {
-		if b, err := os.ReadFile(p); err == nil {
-			return opentype.Parse(b)
-		}
-	}
-	return nil, fmt.Errorf("font not found: %v", paths)
-}
-
 func getFonts() (*fontBank, error) {
 	fontsOnce.Do(func() {
-		sr, err := loadFontFile("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf")
+		sr, err := opentype.Parse(fontInterRegular)
 		if err != nil {
-			fontsErr = err
+			fontsErr = fmt.Errorf("parse Inter-Regular: %w", err)
 			return
 		}
-		sb, err := loadFontFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
+		ss, err := opentype.Parse(fontInterSemiBold)
 		if err != nil {
-			sb = sr
+			ss = sr
 		}
-		mr, err := loadFontFile("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf")
+		sb, err := opentype.Parse(fontInterBold)
+		if err != nil {
+			sb = ss
+		}
+		mr, err := opentype.Parse(fontMonoRegular)
 		if err != nil {
 			mr = sr
 		}
-		mb, err := loadFontFile("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
+		mb, err := opentype.Parse(fontMonoBold)
 		if err != nil {
 			mb = mr
 		}
 		fonts = &fontBank{
 			sansReg:  sr,
+			sansSemi: ss,
 			sansBold: sb,
 			monoReg:  mr,
 			monoBold: mb,
@@ -134,6 +110,8 @@ func (fb *fontBank) face(kind string, size float64) font.Face {
 	}
 	src := fb.sansReg
 	switch kind {
+	case "ss":
+		src = fb.sansSemi
 	case "sb":
 		src = fb.sansBold
 	case "mr":
@@ -144,7 +122,7 @@ func (fb *fontBank) face(kind string, size float64) font.Face {
 	f, err := opentype.NewFace(src, &opentype.FaceOptions{
 		Size:    size,
 		DPI:     72,
-		Hinting: font.HintingFull,
+		Hinting: font.HintingNone,
 	})
 	if err != nil {
 		return nil
@@ -153,45 +131,52 @@ func (fb *fontBank) face(kind string, size float64) font.Face {
 	return f
 }
 
-// RenderFleetChartPNG generates a crisp 1200x760 Aurora Enterprise telemetry dashboard PNG.
+func getBaseCanvas(fb *fontBank) *image.RGBA {
+	baseCanvasOnce.Do(func() {
+		img := image.NewRGBA(image.Rect(0, 0, chartCanvasW, chartCanvasH))
+		draw.Draw(img, img.Bounds(), &image.Uniform{colCanvas}, image.Point{}, draw.Src)
+
+		// Soft ambient aurora glows
+		drawRadialGlow(img, 180, -30, 520, 280, colCyan, 0.11)
+		drawRadialGlow(img, 940, 120, 480, 290, colViolet, 0.10)
+		drawRadialGlow(img, 860, chartCanvasH+20, 520, 260, colEmerald, 0.07)
+
+		// Modern rounded brand emblem (top-left)
+		drawGradientRoundedRect(img, 36, 26, 46, 46, 13, colViolet, colCyan)
+		drawTextCenter(img, fb.face("sb", 25), "O", 36+23, 58, colTextPri)
+
+		// Two large vertical glass hero cards (CPU & Memory)
+		drawGlassCard(img, 36, 98, chartCanvasW-72, 342, 22)
+		drawGlassCard(img, 36, 458, chartCanvasW-72, 342, 22)
+
+		baseCanvas = img
+	})
+	return baseCanvas
+}
+
+// RenderFleetChartPNG renders a mobile-first 1080x840 flagship telemetry card
+// focused exclusively on large, razor-sharp CPU & Memory smooth area charts.
 func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.MetricSample, rangeLabel string) ([]byte, error) {
 	fb, err := getFonts()
 	if err != nil {
 		return nil, err
 	}
 
-	const W, H = 1200, 760
 	bgCanvas := getBaseCanvas(fb)
-	img := image.NewRGBA(image.Rect(0, 0, W, H))
+	img := image.NewRGBA(image.Rect(0, 0, chartCanvasW, chartCanvasH))
 	copy(img.Pix, bgCanvas.Pix)
 
 	cfg := GetConfig()
-	drawText(img, fb.face("sb", 21), cfg.AppName, 84, 41, colTextPri)
-	drawText(img, fb.face("mr", 11.5), L("ORACLE CLOUD CONTROL PLANE  ·  FLEET TELEMETRY", "PANEL KONTROL ORACLE CLOUD  ·  TELEMETRI ARMADA"), 84, 59, colCyan)
 
-	// Dynamic footer (zero hardcoded domains/regions/bot handles)
-	footLeft := L("Always Free $0/mo Guard Active", "Pengaman Always Free $0/bln Aktif")
-	if cfg.PortalURL != "" {
-		footLeft = cfg.PortalURL + "  ·  " + footLeft
-	}
-	drawText(img, fb.face("mr", 10.5), footLeft, 28, H-16, colTextMuted)
-	regionSummary := buildRegionSummary(snap.Nodes)
-	footRight := regionSummary
-	if cfg.BotUsername != "" {
-		if footRight != "" {
-			footRight += "  ·  @" + cfg.BotUsername
-		} else {
-			footRight = "@" + cfg.BotUsername
-		}
-	}
-	if footRight != "" {
-		drawTextRight(img, fb.face("mr", 10.5), footRight, W-28, H-16, colTextMuted)
-	}
+	// 1. Clean Executive Header (y=26..76)
+	drawText(img, fb.face("sb", 24), cfg.AppName, 96, 48, colTextPri)
+	subTxt := fmt.Sprintf("%s  ·  %s",
+		L("Fleet Telemetry", "Telemetri Armada"),
+		RangeLabel(rangeLabel),
+	)
+	drawText(img, fb.face("ss", 14.5), subTxt, 96, 69, colTextSec)
 
-	// Right badges: Timeframe + Score + Timestamp
-	nowStr := FormatDateTime(NowLocal(), " · ")
-	drawTextRight(img, fb.face("mr", 11.5), nowStr, W-28, 59, colTextMuted)
-
+	// Right header: Health Score pill + Local Timestamp
 	score := snap.Summary.HealthScore
 	scoreCol := colEmerald
 	if score < 70 {
@@ -200,119 +185,17 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 		scoreCol = colAmber
 	}
 	scoreTxt := fmt.Sprintf("%s %d/100", L("SCORE", "SKOR"), score)
-	drawPill(img, fb.face("mb", 11.5), scoreTxt, W-28-126, 22, 126, 24, blendColor(colCard, scoreCol, 0.18), scoreCol, scoreCol)
+	pillFace := fb.face("mb", 13.5)
+	pillW := measureText(pillFace, scoreTxt) + 42
+	pillX := chartCanvasW - 36 - pillW
+	drawRoundedBox(img, pillX, 26, pillW, 30, 15, blendColor(colCard, scoreCol, 0.16), blendColor(colBorder, scoreCol, 0.50))
+	drawFilledCircle(img, float32(pillX+16), 41, 4.2, scoreCol)
+	drawText(img, pillFace, scoreTxt, pillX+28, 45, scoreCol)
 
-	rngTxt := L("RANGE ", "RENTANG ") + strings.ToUpper(RangeLabel(rangeLabel))
-	drawPill(img, fb.face("mb", 11), rngTxt, W-28-126-10-142, 22, 142, 24, colElevated, colBorder, colCyan)
+	nowStr := FormatDateTime(NowLocal(), " · ")
+	drawTextRight(img, fb.face("mr", 13), nowStr, chartCanvasW-36, 72, colTextMuted)
 
-	// 2. Top 4 KPI Cards (y=80..162)
-	kpiY, kpiW, gap := 80, 274, 16
-	totalCores := 0
-	var totalRAM uint64
-	for _, n := range snap.Nodes {
-		totalCores += n.Meta.CPUCores
-		totalRAM += n.Meta.RAMTotalBytes
-	}
-
-	minSSL := -1
-	var avgTTFB float64
-	ttfbCnt := 0
-	for _, p := range snap.Probes {
-		if p.Latest != nil {
-			if p.Latest.SSLDaysLeft != nil && (minSSL < 0 || *p.Latest.SSLDaysLeft < minSSL) {
-				minSSL = *p.Latest.SSLDaysLeft
-			}
-			avgTTFB += float64(p.Latest.TTFBMs)
-			ttfbCnt++
-		}
-	}
-	if ttfbCnt > 0 {
-		avgTTFB /= float64(ttfbCnt)
-	}
-
-	// KPI 1: Fleet Status
-	x0 := 28
-	drawText(img, fb.face("mr", 10.5), L("FLEET STATUS", "STATUS ARMADA"), x0+16, kpiY+22, colTextMuted)
-	fleetCol := colEmerald
-	if snap.Summary.NodesOnline < snap.Summary.NodesTotal {
-		fleetCol = colAmber
-	}
-	drawText(img, fb.face("mb", 21), fmt.Sprintf("%d/%d %s", snap.Summary.NodesOnline, snap.Summary.NodesTotal, L("ONLINE", "AKTIF")), x0+16, kpiY+50, fleetCol)
-	drawText(img, fb.face("mr", 11), fmt.Sprintf("%d OCPU · %.0f GiB RAM", totalCores, float64(totalRAM)/(1024*1024*1024)), x0+16, kpiY+70, colTextSec)
-
-	// KPI 2: OCI Spend
-	x1 := x0 + kpiW + gap
-	drawText(img, fb.face("mr", 10.5), L("OCI SPEND (MTD)", "BIAYA OCI (MTD)"), x1+16, kpiY+22, colTextMuted)
-	costCol := colEmerald
-	if snap.Summary.CostMTDTotal > 0.009 {
-		costCol = colRose
-	}
-	curr := snap.Summary.Currency
-	if curr == "" {
-		curr = "USD"
-	}
-	costSub := L("Always Free · $0/mo", "Always Free · $0/bulan")
-	if snap.Summary.CostMTDTotal > 0.009 {
-		costSub = L("Billed usage detected!", "Tagihan terdeteksi!")
-	}
-	drawText(img, fb.face("mb", 21), fmt.Sprintf("%s %.2f", curr, snap.Summary.CostMTDTotal), x1+16, kpiY+50, costCol)
-	drawText(img, fb.face("mr", 11), costSub, x1+16, kpiY+70, colTextSec)
-
-	// KPI 3: Endpoints & TLS
-	x2 := x1 + kpiW + gap
-	drawText(img, fb.face("mr", 10.5), L("ENDPOINTS & TLS", "ENDPOINT & TLS"), x2+16, kpiY+22, colTextMuted)
-	probeCol := colCyan
-	if snap.Summary.ProbesHealthy < snap.Summary.ProbesTotal {
-		probeCol = colAmber
-	}
-	probeVal := fmt.Sprintf("%d/%d %s", snap.Summary.ProbesHealthy, snap.Summary.ProbesTotal, L("HEALTHY", "NORMAL"))
-	if snap.Summary.ProbesTotal == 0 {
-		probeVal = L("NO PROBES", "BELUM ADA")
-		probeCol = colTextMuted
-	}
-	drawText(img, fb.face("mb", 21), probeVal, x2+16, kpiY+50, probeCol)
-	sslSub := fmt.Sprintf("%s %.0fms TTFB", L("Avg", "Rerata"), avgTTFB)
-	if minSSL >= 0 {
-		sslSub = fmt.Sprintf("SSL min %d%s · %s %.0fms", minSSL, L("d", " hr"), L("Avg", "Rerata"), avgTTFB)
-	} else if snap.Summary.ProbesTotal == 0 {
-		sslSub = L("Add probes in Web UI", "Tambah endpoint di Web UI")
-	}
-	drawText(img, fb.face("mr", 11), sslSub, x2+16, kpiY+70, colTextSec)
-
-	// KPI 4: Dynamic Peer Link (Multi-Node) OR Edge Latency (Single-Node)
-	x3 := x2 + kpiW + gap
-	if len(snap.Interconnect.Peers) > 0 {
-		p0 := snap.Interconnect.Peers[0]
-		hubCity := strings.ToUpper(shortCity(snap.Interconnect.HubRegion))
-		peerCity := strings.ToUpper(shortCity(p0.Region))
-		if hubCity == "" {
-			hubCity = "HUB"
-		}
-		if peerCity == "" {
-			peerCity = strings.ToUpper(truncateStr(p0.NodeID, 10))
-		}
-		drawText(img, fb.face("mr", 10.5), truncateStr(hubCity+" ⇄ "+peerCity, 24), x3+16, kpiY+22, colTextMuted)
-		rttMain := L("MEASURING", "MENGUKUR")
-		rttCol := colAmber
-		if p0.Reachable {
-			rttMain = fmt.Sprintf("%.1f ms RTT", p0.RTTMs)
-			rttCol = colViolet
-		}
-		drawText(img, fb.face("mb", 21), rttMain, x3+16, kpiY+50, rttCol)
-		drawText(img, fb.face("mr", 11), fmt.Sprintf("CF %.1fms · OCI API %.1fms", snap.Interconnect.CloudflareMs, snap.Interconnect.OCIAPIMs), x3+16, kpiY+70, colTextSec)
-	} else {
-		drawText(img, fb.face("mr", 10.5), L("EDGE & OCI LATENCY", "LATENSI EDGE & OCI"), x3+16, kpiY+22, colTextMuted)
-		rttMain := L("MEASURING", "MENGUKUR")
-		rttCol := colAmber
-		if snap.Interconnect.CloudflareMs > 0 {
-			rttMain = fmt.Sprintf("%.1f ms CF", snap.Interconnect.CloudflareMs)
-			rttCol = colViolet
-		}
-		drawText(img, fb.face("mb", 21), rttMain, x3+16, kpiY+50, rttCol)
-		drawText(img, fb.face("mr", 11), fmt.Sprintf("OCI API %.1fms · %s", snap.Interconnect.OCIAPIMs, L("Single Node", "1 Server")), x3+16, kpiY+70, colTextSec)
-	}
-
-	// Prepare aligned series dynamically for 1..4 nodes
+	// 2. Align series for up to 4 nodes
 	nodeIDs := make([]string, 0, len(snap.Nodes))
 	for i, n := range snap.Nodes {
 		if i >= 4 {
@@ -349,17 +232,43 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 		})
 	}
 
-	// 3. Row 1 Time-Series Charts (y=178..444, h=266, w=564)
-	row1Y, row1H, colW := 178, 266, 564
-	cpuTitle := L("CPU Usage", "Penggunaan CPU")
-	ramTitle := L("Memory Usage", "Penggunaan Memori")
-	drawMultiLineChartCard(img, fb, 28, row1Y, colW, row1H, cpuTitle, baseTS, cpuSeries, 100, "%")
-	drawMultiLineChartCard(img, fb, 28+colW+gap, row1Y, colW, row1H, ramTitle, baseTS, ramSeries, 100, "%")
+	// Fleet spec caption for each hero card
+	totalCores := 0
+	var totalRAM uint64
+	for _, n := range snap.Nodes {
+		totalCores += n.Meta.CPUCores
+		totalRAM += n.Meta.RAMTotalBytes
+	}
+	cpuSub := fmt.Sprintf("%d %s · %d OCPU", len(snap.Nodes), L("servers", "server"), totalCores)
+	if len(snap.Nodes) == 1 {
+		cpuSub = fmt.Sprintf("1 %s · %d OCPU", L("server", "server"), totalCores)
+	}
+	ramSub := fmt.Sprintf("%.0f GiB %s", float64(totalRAM)/(1024*1024*1024), L("total capacity", "kapasitas total"))
 
-	// 4. Row 2: Capacity & Idle Guard (Left) + Edge Latency & SSL (Right) (y=460..718, h=258)
-	row2Y, row2H := 460, 258
-	drawCapacityCard(img, fb, 28, row2Y, colW, row2H, snap.Nodes)
-	drawEndpointsCard(img, fb, 28+colW+gap, row2Y, colW, row2H, snap.Probes)
+	// 3. Draw Hero Card 1 (CPU) & Hero Card 2 (Memory)
+	cardW := chartCanvasW - 72
+	drawHeroChartCard(img, fb, 36, 98, cardW, 342, L("CPU Utilization", "Penggunaan CPU"), cpuSub, colCyan, baseTS, cpuSeries, "%", true)
+	drawHeroChartCard(img, fb, 36, 458, cardW, 342, L("Memory Utilization", "Penggunaan Memori"), ramSub, colEmerald, baseTS, ramSeries, "%", true)
+
+	// 4. Minimal Micro-Footer (y=822)
+	curr := snap.Summary.Currency
+	if curr == "" {
+		curr = "USD"
+	}
+	footLeft := L("Always Free  ·  $0/mo", "Always Free  ·  $0/bln")
+	if snap.Summary.CostMTDTotal > 0.009 {
+		footLeft = fmt.Sprintf("%s %.2f MTD", curr, snap.Summary.CostMTDTotal)
+	}
+	if cfg.PortalURL != "" {
+		cleanHost := strings.TrimPrefix(strings.TrimPrefix(cfg.PortalURL, "https://"), "http://")
+		footLeft = cleanHost + "  ·  " + footLeft
+	}
+	drawText(img, fb.face("mr", 12.5), footLeft, 36, chartCanvasH-15, colTextDim)
+
+	footRight := buildRegionSummary(snap.Nodes)
+	if footRight != "" {
+		drawTextRight(img, fb.face("mr", 12.5), footRight, chartCanvasW-36, chartCanvasH-15, colTextDim)
+	}
 
 	var out bytes.Buffer
 	enc := png.Encoder{CompressionLevel: png.BestSpeed}
@@ -414,301 +323,392 @@ func seriesStats(vals []float64) (now, avg, peak float64) {
 	return now, avg, peak
 }
 
-func drawMultiLineChartCard(
+// smartPercentMax chooses a balanced ceiling (40, 60, 80, or 100) so typical
+// Always Free workloads (~18–35%) breathe gracefully instead of looking flat at the bottom.
+func smartPercentMax(series []chartSeries) (maxY float64, ticks []float64) {
+	peak := 0.0
+	for _, s := range series {
+		_, _, p := seriesStats(s.Values)
+		if p > peak {
+			peak = p
+		}
+	}
+	switch {
+	case peak <= 32:
+		return 40, []float64{0, 10, 20, 30, 40}
+	case peak <= 52:
+		return 60, []float64{0, 20, 40, 60}
+	case peak <= 72:
+		return 80, []float64{0, 20, 40, 60, 80}
+	default:
+		return 100, []float64{0, 25, 50, 75, 100}
+	}
+}
+
+func drawHeroChartCard(
 	img *image.RGBA,
 	fb *fontBank,
 	x, y, w, h int,
-	title string,
+	title, subtitle string,
+	accent color.RGBA,
 	ts []int64,
 	series []chartSeries,
-	maxY float64,
 	unit string,
+	showIdleLine bool,
 ) {
-	drawText(img, fb.face("sb", 14), title, x+18, y+27, colTextPri)
+	// Top-left card title + accent bar
+	drawRoundedBox(img, x+24, y+24, 5, 42, 2, accent, accent)
+	drawText(img, fb.face("sb", 22), title, x+40, y+43, colTextPri)
+	drawText(img, fb.face("sr", 14), subtitle, x+40, y+64, colTextMuted)
 
-	// Top-right legend (right to left)
-	rightCursor := x + w - 18
-	for i := len(series) - 1; i >= 0; i-- {
+	// Top-right large readable server readout chips (right-to-left)
+	chipRight := x + w - 24
+	nameFace := fb.face("ss", 14.5)
+	valFace := fb.face("mb", 21)
+	maxChips := len(series)
+	if maxChips > 3 {
+		maxChips = 3
+	}
+	nameMax := 18
+	if maxChips >= 3 {
+		nameMax = 12
+	}
+	for i := maxChips - 1; i >= 0; i-- {
 		s := series[i]
 		nowV, _, _ := seriesStats(s.Values)
-		leg := fmt.Sprintf("%s %.1f%s", truncateStr(s.Label, 14), nowV, unit)
-		drawTextRight(img, fb.face("mb", 11), leg, rightCursor, y+26, colTextPri)
-		lw := measureText(fb.face("mb", 11), leg)
-		drawFilledCircle(img, float32(rightCursor-lw-10), float32(y+22), 4, s.Color)
-		rightCursor = rightCursor - lw - 24
+		nameTxt := truncateStr(s.Label, nameMax)
+		valTxt := fmt.Sprintf("%.1f%s", nowV, unit)
+		nw := measureText(nameFace, nameTxt)
+		vw := measureText(valFace, valTxt)
+		chipW := 14 + 12 + nw + 12 + vw + 16
+		chipX := chipRight - chipW
+		chipY := y + 23
+		chipH := 44
+
+		drawRoundedBox(img, chipX, chipY, chipW, chipH, 12, colElevated, blendColor(colBorder, s.Color, 0.35))
+		drawFilledCircle(img, float32(chipX+16), float32(chipY+chipH/2), 4.5, s.Color)
+		drawText(img, nameFace, nameTxt, chipX+28, chipY+27, colTextSec)
+		drawTextRight(img, valFace, valTxt, chipX+chipW-14, chipY+28, colTextPri)
+		chipRight = chipX - 12
 	}
 
-	// Plot bounds
-	px := x + 48
-	py := y + 46
-	pw := w - 66
-	ph := h - 102
+	// Plot bounds (wide & generous for crystal-clear mobile readability)
+	px := x + 68
+	py := y + 94
+	pw := w - 98
+	ph := h - 166
 
-	// Horizontal dashed grid + Y labels
-	for step := 0; step <= 4; step++ {
-		frac := float64(step) / 4.0
+	maxY, yTicks := smartPercentMax(series)
+
+	// Subtle horizontal hairlines + crisp Y-axis percentage labels
+	yFace := fb.face("mr", 13.5)
+	for idx, tv := range yTicks {
+		frac := tv / maxY
 		gy := py + int(math.Round(float64(ph)*(1.0-frac)))
-		if step == 0 {
+		if idx == 0 {
 			drawHLine(img, px, px+pw, gy, colBorder)
 		} else {
-			drawDashedHLine(img, px, px+pw, gy, colGrid, 4, 4)
+			drawDashedHLine(img, px, px+pw, gy, colGrid, 4, 6)
 		}
-		lbl := fmt.Sprintf("%.0f", maxY*frac)
-		drawTextRight(img, fb.face("mr", 10), lbl, px-8, gy+3, colTextMuted)
+		lblCol := colTextMuted
+		if showIdleLine && tv == 20 {
+			lblCol = blendColor(colTextMuted, colAmber, 0.45)
+		}
+		drawTextRight(img, yFace, fmt.Sprintf("%.0f%%", tv), px-12, gy+5, lblCol)
+	}
+
+	// Optional subtle OCI 20% idle guardrail line (clean, zero overlap with curves)
+	if showIdleLine && maxY >= 40 {
+		iy := py + int(math.Round(float64(ph)*(1.0-20.0/maxY)))
+		idleCol := blendColor(colCard, colAmber, 0.36)
+		drawDashedHLine(img, px, px+pw, iy, idleCol, 6, 6)
 	}
 
 	loc := GetConfig().Location
 	if len(ts) >= 2 && len(series) > 0 {
+		// Draw series back-to-front so primary node stays sharpest on top
 		for i := len(series) - 1; i >= 0; i-- {
-			alpha := 0.14
+			topAlpha := 0.22
 			if i == 0 {
-				alpha = 0.18
+				topAlpha = 0.28
 			}
-			drawAreaAndLine(img, px, py, pw, ph, series[i].Values, maxY, series[i].Color, alpha)
+			drawSmoothGradientSeries(img, px, py, pw, ph, series[i].Values, maxY, series[i].Color, topAlpha)
 		}
 
-		// X-axis local timestamps (4 ticks)
-		ticks := []int{0, len(ts) / 3, (len(ts) * 2) / 3, len(ts) - 1}
-		for idx, ti := range ticks {
+		// Crisp X-axis timestamps (5 evenly spaced ticks)
+		xFace := fb.face("mr", 13.5)
+		tickIdx := []int{0, len(ts) / 4, len(ts) / 2, (len(ts) * 3) / 4, len(ts) - 1}
+		for idx, ti := range tickIdx {
 			tx := px + int(math.Round(float64(ti)/float64(len(ts)-1)*float64(pw)))
 			lbl := time.Unix(ts[ti], 0).In(loc).Format("15:04")
 			if idx == 0 {
-				drawText(img, fb.face("mr", 10), lbl, tx, py+ph+16, colTextMuted)
-			} else if idx == len(ticks)-1 {
-				drawTextRight(img, fb.face("mr", 10), lbl, tx, py+ph+16, colTextMuted)
+				drawText(img, xFace, lbl, tx, py+ph+24, colTextMuted)
+			} else if idx == len(tickIdx)-1 {
+				drawTextRight(img, xFace, lbl, tx, py+ph+24, colTextMuted)
 			} else {
-				drawTextCenter(img, fb.face("mr", 10), lbl, tx, py+ph+16, colTextMuted)
+				drawTextCenter(img, xFace, lbl, tx, py+ph+24, colTextMuted)
 			}
 		}
 	} else {
-		drawTextCenter(img, fb.face("mr", 11.5), L("Collecting telemetry samples...", "Mengumpulkan sampel telemetri..."), px+pw/2, py+ph/2, colTextMuted)
+		drawTextCenter(img, fb.face("mr", 15), L("Collecting telemetry samples...", "Mengumpulkan sampel telemetri..."), px+pw/2, py+ph/2, colTextMuted)
 	}
 
-	// Bottom divider + stats footer
-	footY := y + h - 28
-	drawHLine(img, x+16, x+w-16, footY-12, colGrid)
-	parts := make([]string, 0, 2)
-	for i := 0; i < len(series) && i < 2; i++ {
-		_, avg, peak := seriesStats(series[i].Values)
-		parts = append(parts, fmt.Sprintf("%s %s %.1f%s (%s %.1f%s)",
-			truncateStr(series[i].Label, 14), L("avg", "rerata"), avg, unit, L("peak", "puncak"), peak, unit))
+	// Bottom divider + clean per-server avg/peak strip + idle line legend on far right
+	divY := y + h - 42
+	drawHLine(img, x+24, x+w-24, divY, colGrid)
+
+	statY := y + h - 17
+	cursorX := x + 28
+	sNameFace := fb.face("ss", 13.5)
+	sValFace := fb.face("mr", 13)
+	for i := 0; i < len(series) && i < 3; i++ {
+		s := series[i]
+		_, avg, peak := seriesStats(s.Values)
+		drawFilledCircle(img, float32(cursorX), float32(statY-4), 4.0, s.Color)
+		cursorX += 11
+		lbl := truncateStr(s.Label, nameMax)
+		drawText(img, sNameFace, lbl, cursorX, statY, colTextSec)
+		cursorX += measureText(sNameFace, lbl) + 10
+
+		statTxt := fmt.Sprintf("%s %.1f%s · %s %.1f%s",
+			L("avg", "rerata"), avg, unit,
+			L("peak", "puncak"), peak, unit,
+		)
+		drawText(img, sValFace, statTxt, cursorX, statY, colTextMuted)
+		cursorX += measureText(sValFace, statTxt) + 26
 	}
-	drawText(img, fb.face("mr", 10), strings.Join(parts, "  ·  "), x+18, footY+6, colTextMuted)
-}
-
-func drawCapacityCard(img *image.RGBA, fb *fontBank, x, y, w, h int, nodes []NodeState) {
-	drawText(img, fb.face("sb", 14), L("Capacity & OCI Idle Guard", "Kapasitas & Pengaman Idle"), x+18, y+27, colTextPri)
-	drawTextRight(img, fb.face("mr", 10.5), L("OCI idle limit = 20%", "Batas idle OCI = 20%"), x+w-18, y+26, colTextMuted)
-
-	if len(nodes) == 0 {
-		return
-	}
-	count := len(nodes)
-	if count > 2 {
-		count = 2
-	}
-	subGap := 14
-	subW := w - 36
-	if count == 2 {
-		subW = (w - 36 - subGap) / 2
-	}
-	subY := y + 44
-	subH := h - 60
-
-	for i := 0; i < count; i++ {
-		n := nodes[i]
-		sx := x + 18 + i*(subW+subGap)
-		drawRoundedBox(img, sx, subY, subW, subH, 11, colElevated, colBorder)
-
-		dotCol := colEmerald
-		if n.Meta.Status != "online" {
-			dotCol = colRose
-		}
-		drawFilledCircle(img, float32(sx+16), float32(subY+20), 4, dotCol)
-		drawText(img, fb.face("mb", 13), truncateStr(n.Meta.ID, 18), sx+26, subY+24, colTextPri)
-		drawTextRight(img, fb.face("mr", 10), shortCity(n.Meta.Region), sx+subW-14, subY+24, colTextMuted)
-
-		var cpu, ram, disk float64
-		if n.Live != nil && n.Live.Metric != nil {
-			cpu = n.Live.Metric.CPUPct
-			ram = n.Live.Metric.RAMPct
-			disk = n.Live.Metric.DiskUsedPct
-		}
-		idleVal := 0.0
-		idleLbl := "—"
-		idleCol := colTextMuted
-		if n.FinOps != nil && n.FinOps.IdleCPUP95 != nil && n.FinOps.IdleRAMP95 != nil {
-			idleVal = math.Min(*n.FinOps.IdleCPUP95, *n.FinOps.IdleRAMP95)
-			idleLbl = fmt.Sprintf("%.0f%% / %.0f%%", *n.FinOps.IdleCPUP95, *n.FinOps.IdleRAMP95)
-			if n.FinOps.IdleSafe {
-				idleCol = colEmerald
-			} else {
-				idleCol = colAmber
-			}
-		}
-
-		barX, barW := sx+14, subW-28
-		drawMetricBarRow(img, fb, barX, subY+48, barW, "CPU", fmt.Sprintf("%.1f%%", cpu), cpu, colCyan, -1)
-		drawMetricBarRow(img, fb, barX, subY+88, barW, "RAM", fmt.Sprintf("%.1f%%", ram), ram, colViolet, -1)
-		drawMetricBarRow(img, fb, barX, subY+128, barW, "Disk", fmt.Sprintf("%.1f%%", disk), disk, colEmerald, -1)
-		drawMetricBarRow(img, fb, barX, subY+168, barW, L("Idle 7d p95", "Idle 7h p95"), idleLbl, idleVal, idleCol, 20)
-	}
-}
-
-func drawMetricBarRow(img *image.RGBA, fb *fontBank, x, y, w int, label, valText string, pct float64, fill color.RGBA, thresholdPct float64) {
-	drawText(img, fb.face("mr", 10.5), label, x, y, colTextSec)
-	drawTextRight(img, fb.face("mb", 10.5), valText, x+w, y, colTextPri)
-	by := y + 8
-	drawRoundedBox(img, x, by, w, 7, 3, colTrack, colTrack)
-	clamped := math.Max(0, math.Min(100, pct))
-	fw := int(math.Round(float64(w) * clamped / 100.0))
-	if fw >= 4 {
-		drawRoundedBox(img, x, by, fw, 7, 3, fill, fill)
-	}
-	if thresholdPct > 0 {
-		tx := x + int(math.Round(float64(w)*thresholdPct/100.0))
-		drawRect(img, tx, by-1, 2, 9, colRose)
-	}
-}
-
-func drawEndpointsCard(img *image.RGBA, fb *fontBank, x, y, w, h int, probes []protocol.ProbeView) {
-	drawText(img, fb.face("sb", 14), L("Endpoints & TLS Health", "Kesehatan Endpoint & Sertifikat TLS"), x+18, y+27, colTextPri)
-	drawTextRight(img, fb.face("mr", 10.5), fmt.Sprintf("%d %s", len(probes), L("monitored", "dipantau")), x+w-18, y+26, colTextMuted)
-
-	if len(probes) == 0 {
-		drawTextCenter(img, fb.face("mr", 11.5), L("No HTTPS endpoints configured yet", "Belum ada endpoint HTTPS yang dipantau"), x+w/2, y+h/2, colTextMuted)
-		return
-	}
-
-	sorted := make([]protocol.ProbeView, len(probes))
-	copy(sorted, probes)
-	sort.Slice(sorted, func(i, j int) bool {
-		a, b := int64(99999), int64(99999)
-		if sorted[i].Latest != nil {
-			a = sorted[i].Latest.TTFBMs
-		}
-		if sorted[j].Latest != nil {
-			b = sorted[j].Latest.TTFBMs
-		}
-		return a < b
-	})
-
-	maxMs := 120.0
-	for _, p := range sorted {
-		if p.Latest != nil && float64(p.Latest.TTFBMs) > maxMs {
-			maxMs = float64(p.Latest.TTFBMs)
-		}
-	}
-
-	limit := 6
-	if len(sorted) < limit {
-		limit = len(sorted)
-	}
-	rowH := 32
-	startY := y + 54
-	for i := 0; i < limit; i++ {
-		p := sorted[i]
-		ry := startY + i*rowH
-		ok := p.Latest != nil && p.Latest.OK
-		dotCol := colEmerald
-		if !ok {
-			dotCol = colRose
-		}
-		drawFilledCircle(img, float32(x+22), float32(ry-4), 3.5, dotCol)
-		name := truncateStr(p.Name, 20)
-		drawText(img, fb.face("sb", 11.5), name, x+34, ry, colTextPri)
-
-		// Bar in the middle
-		bx := x + 215
-		bw := w - 215 - 132
-		var ms int64
-		if p.Latest != nil {
-			ms = p.Latest.TTFBMs
-		}
-		barPct := math.Max(6, math.Min(100, float64(ms)/maxMs*100.0))
-		drawRoundedBox(img, bx, ry-8, bw, 7, 3, colTrack, colTrack)
-		barCol := colCyan
-		if !ok {
-			barCol = colRose
-		} else if ms > 220 {
-			barCol = colAmber
-		}
-		drawRoundedBox(img, bx, ry-8, int(math.Round(float64(bw)*barPct/100.0)), 7, 3, barCol, barCol)
-
-		// Right metrics: TTFB + SSL days
-		drawTextRight(img, fb.face("mb", 11), fmt.Sprintf("%dms", ms), x+w-72, ry, colCyan)
-		sslStr := "TLS"
-		sslCol := colTextMuted
-		if p.Latest != nil && p.Latest.SSLDaysLeft != nil {
-			sslStr = fmt.Sprintf("%d%s", *p.Latest.SSLDaysLeft, L("d", " hr"))
-			if *p.Latest.SSLDaysLeft <= 14 {
-				sslCol = colAmber
-			} else {
-				sslCol = colEmerald
-			}
-		}
-		drawTextRight(img, fb.face("mr", 11), sslStr, x+w-18, ry, sslCol)
-	}
-	if len(sorted) > limit {
-		drawText(img, fb.face("mr", 10), fmt.Sprintf(L("+ %d more endpoints monitored · Open Overview -> Endpoints", "+ %d endpoint lainnya dipantau · Buka Panel Utama -> Endpoint"), len(sorted)-limit), x+18, y+h-14, colTextMuted)
+	if showIdleLine && maxY >= 40 && len(series) <= 2 {
+		legendTxt := L("--- 20% OCI idle", "--- batas idle 20%")
+		drawTextRight(img, fb.face("mr", 12), legendTxt, x+w-24, statY, blendColor(colTextMuted, colAmber, 0.55))
 	}
 }
 
 /* ===========================
-   Low-level Anti-Aliased Vector & Drawing Primitives
+   Smooth Spline & Vertical Gradient Rendering
    =========================== */
 
-func drawAreaAndLine(img *image.RGBA, px, py, pw, ph int, vals []float64, maxY float64, col color.RGBA, fillAlpha float64) {
+type fPoint struct {
+	x, y float64
+}
+
+// downsampleSeries averages buckets cleanly when there are many samples so curves stay smooth & organic.
+func downsampleSeries(vals []float64, maxPts int) []float64 {
 	n := len(vals)
+	if n <= maxPts || maxPts < 4 {
+		out := make([]float64, n)
+		copy(out, vals)
+		return out
+	}
+	out := make([]float64, maxPts)
+	out[0] = vals[0]
+	out[maxPts-1] = vals[n-1]
+	for i := 1; i < maxPts-1; i++ {
+		start := int(math.Floor(float64(i) * float64(n-1) / float64(maxPts-1)))
+		end := int(math.Ceil(float64(i+1) * float64(n-1) / float64(maxPts-1)))
+		if end <= start {
+			end = start + 1
+		}
+		if end > n {
+			end = n
+		}
+		var sum float64
+		for k := start; k < end; k++ {
+			sum += vals[k]
+		}
+		out[i] = sum / float64(end-start)
+	}
+	return out
+}
+
+// monotoneCubicInterpolate produces silky-smooth spline points that never overshoot data bounds.
+func monotoneCubicInterpolate(knots []fPoint, stepsPerSeg int) []fPoint {
+	n := len(knots)
 	if n < 2 {
+		return knots
+	}
+	if n == 2 {
+		return knots
+	}
+	dx := make([]float64, n-1)
+	dy := make([]float64, n-1)
+	slope := make([]float64, n-1)
+	for i := 0; i < n-1; i++ {
+		dx[i] = knots[i+1].x - knots[i].x
+		dy[i] = knots[i+1].y - knots[i].y
+		if dx[i] != 0 {
+			slope[i] = dy[i] / dx[i]
+		}
+	}
+	m := make([]float64, n)
+	m[0] = slope[0]
+	m[n-1] = slope[n-2]
+	for i := 1; i < n-1; i++ {
+		if slope[i-1]*slope[i] <= 0 {
+			m[i] = 0
+		} else {
+			w1 := 2*dx[i] + dx[i-1]
+			w2 := dx[i] + 2*dx[i-1]
+			m[i] = (w1 + w2) / (w1/slope[i-1] + w2/slope[i])
+		}
+	}
+
+	out := make([]fPoint, 0, (n-1)*stepsPerSeg+1)
+	for i := 0; i < n-1; i++ {
+		h := dx[i]
+		for s := 0; s < stepsPerSeg; s++ {
+			t := float64(s) / float64(stepsPerSeg)
+			t2 := t * t
+			t3 := t2 * t
+			h00 := 2*t3 - 3*t2 + 1
+			h10 := t3 - 2*t2 + t
+			h01 := -2*t3 + 3*t2
+			h11 := t3 - t2
+			x := knots[i].x + t*h
+			y := h00*knots[i].y + h10*h*m[i] + h01*knots[i+1].y + h11*h*m[i+1]
+			out = append(out, fPoint{x: x, y: y})
+		}
+	}
+	out = append(out, knots[n-1])
+	return out
+}
+
+func drawSmoothGradientSeries(img *image.RGBA, px, py, pw, ph int, vals []float64, maxY float64, col color.RGBA, topAlpha float64) {
+	if len(vals) < 2 {
 		return
 	}
-	pts := make([]struct{ x, y float32 }, n)
-	for i, v := range vals {
+	sampled := downsampleSeries(vals, 44)
+	knots := make([]fPoint, len(sampled))
+	for i, v := range sampled {
 		clamped := math.Max(0, math.Min(maxY, v))
-		pts[i].x = float32(px) + float32(i)/float32(n-1)*float32(pw)
-		pts[i].y = float32(py+ph) - float32(clamped/maxY)*float32(ph)
+		knots[i] = fPoint{
+			x: float64(px) + float64(i)/float64(len(sampled)-1)*float64(pw),
+			y: float64(py+ph) - (clamped/maxY)*float64(ph),
+		}
+	}
+	pts := monotoneCubicInterpolate(knots, 6)
+	if len(pts) < 2 {
+		return
 	}
 
-	// Translucent Area Fill using vector.Rasterizer
-	ras := vector.NewRasterizer(img.Bounds().Dx(), img.Bounds().Dy())
-	ras.MoveTo(pts[0].x, float32(py+ph))
+	// Clamp interpolated Y strictly within plot box
+	minYVal := float64(py)
+	maxYVal := float64(py + ph)
+	topYBound := py + ph
+	for i := range pts {
+		if pts[i].y < minYVal {
+			pts[i].y = minYVal
+		}
+		if pts[i].y > maxYVal {
+			pts[i].y = maxYVal
+		}
+		if int(pts[i].y) < topYBound {
+			topYBound = int(pts[i].y)
+		}
+	}
+
+	// 1. True Vertical Linear-Gradient Area Fill (luminous under curve -> transparent at baseline)
+	mask := image.NewAlpha(image.Rect(0, 0, pw+1, ph+1))
+	ras := vector.NewRasterizer(pw+1, ph+1)
+	ras.MoveTo(float32(pts[0].x-float64(px)), float32(ph))
 	for _, p := range pts {
-		ras.LineTo(p.x, p.y)
+		ras.LineTo(float32(p.x-float64(px)), float32(p.y-float64(py)))
 	}
-	ras.LineTo(pts[n-1].x, float32(py+ph))
+	ras.LineTo(float32(pts[len(pts)-1].x-float64(px)), float32(ph))
 	ras.ClosePath()
-	fillCol := color.NRGBA{col.R, col.G, col.B, uint8(math.Round(fillAlpha * 255))}
-	ras.Draw(img, img.Bounds(), &image.Uniform{fillCol}, image.Point{})
+	ras.Draw(mask, mask.Bounds(), image.Opaque, image.Point{})
 
-	// Smooth Anti-Aliased Stroke (2.4px thick via quad segments)
-	strokeRas := vector.NewRasterizer(img.Bounds().Dx(), img.Bounds().Dy())
-	half := float32(1.25)
-	for i := 0; i < n-1; i++ {
-		x0, y0 := pts[i].x, pts[i].y
-		x1, y1 := pts[i+1].x, pts[i+1].y
+	// Precompute curve top Y per X column for curve-hugging vertical fade
+	curveTop := make([]float64, pw+1)
+	for i := range curveTop {
+		curveTop[i] = float64(ph)
+	}
+	for i := 0; i < len(pts)-1; i++ {
+		x0 := int(math.Floor(pts[i].x - float64(px)))
+		x1 := int(math.Ceil(pts[i+1].x - float64(px)))
+		if x0 < 0 {
+			x0 = 0
+		}
+		if x1 > pw {
+			x1 = pw
+		}
+		for cx := x0; cx <= x1; cx++ {
+			frac := 0.0
+			if pts[i+1].x != pts[i].x {
+				frac = (float64(cx) - (pts[i].x - float64(px))) / (pts[i+1].x - pts[i].x)
+			}
+			frac = math.Max(0, math.Min(1, frac))
+			cy := (pts[i].y + frac*(pts[i+1].y-pts[i].y)) - float64(py)
+			if cy < curveTop[cx] {
+				curveTop[cx] = cy
+			}
+		}
+	}
+
+	startLY := maxInt(0, topYBound-py-1)
+	for ly := startLY; ly < ph; ly++ {
+		for lx := 0; lx <= pw; lx++ {
+			ma := mask.AlphaAt(lx, ly).A
+			if ma == 0 {
+				continue
+			}
+			span := float64(ph) - curveTop[lx]
+			if span < 1 {
+				span = 1
+			}
+			dist := math.Max(0, float64(ly)-curveTop[lx]) / span
+			fade := math.Pow(math.Max(0, 1.0-dist), 1.65)
+			alpha := topAlpha * fade * (float64(ma) / 255.0)
+			if alpha > 0.002 {
+				blendPixel(img, px+lx, py+ly, col, alpha)
+			}
+		}
+	}
+
+	// 2. Soft Outer Glow Stroke (subtle neon bloom behind the line)
+	drawPolylineStroke(img, pts, 3.6, color.NRGBA{col.R, col.G, col.B, 42})
+
+	// 3. Crisp Anti-Aliased Main Stroke (2.8px)
+	drawPolylineStroke(img, pts, 1.45, color.NRGBA{col.R, col.G, col.B, 255})
+
+	// 4. Live Beacon Endpoint Dot
+	last := pts[len(pts)-1]
+	drawRadialGlow(img, int(math.Round(last.x)), int(math.Round(last.y)), 13, 13, col, 0.38)
+	drawFilledCircle(img, float32(last.x), float32(last.y), 6.2, colCard)
+	drawFilledCircle(img, float32(last.x), float32(last.y), 4.2, col)
+	drawFilledCircle(img, float32(last.x), float32(last.y), 1.8, colTextPri)
+}
+
+func drawPolylineStroke(img *image.RGBA, pts []fPoint, half float32, col color.NRGBA) {
+	ras := vector.NewRasterizer(img.Bounds().Dx(), img.Bounds().Dy())
+	for i := 0; i < len(pts)-1; i++ {
+		x0, y0 := float32(pts[i].x), float32(pts[i].y)
+		x1, y1 := float32(pts[i+1].x), float32(pts[i+1].y)
 		dx, dy := x1-x0, y1-y0
 		l := float32(math.Hypot(float64(dx), float64(dy)))
 		if l < 0.01 {
 			continue
 		}
 		nx, ny := -dy/l*half, dx/l*half
-		strokeRas.MoveTo(x0+nx, y0+ny)
-		strokeRas.LineTo(x1+nx, y1+ny)
-		strokeRas.LineTo(x1-nx, y1-ny)
-		strokeRas.LineTo(x0-nx, y0-ny)
-		strokeRas.ClosePath()
+		ras.MoveTo(x0+nx, y0+ny)
+		ras.LineTo(x1+nx, y1+ny)
+		ras.LineTo(x1-nx, y1-ny)
+		ras.LineTo(x0-nx, y0-ny)
+		ras.ClosePath()
 	}
-	strokeRas.Draw(img, img.Bounds(), &image.Uniform{col}, image.Point{})
-
-	// Crisp endpoint dot
-	last := pts[n-1]
-	drawFilledCircle(img, last.x, last.y, 4.2, colCard)
-	drawFilledCircle(img, last.x, last.y, 3.0, col)
+	ras.Draw(img, img.Bounds(), &image.Uniform{col}, image.Point{})
 }
 
-func drawCard(img *image.RGBA, x, y, w, h, r int) {
+/* ===========================
+   Low-level Anti-Aliased Glass & Shape Primitives
+   =========================== */
+
+func drawGlassCard(img *image.RGBA, x, y, w, h, r int) {
 	drawRoundedBox(img, x, y, w, h, r, colCard, colBorder)
+	// Subtle 1px top-edge glass sheen (Linear / Vercel dark card polish)
+	sheen := blendColor(colBorder, colCardSheen, 0.48)
+	if w > 2*r+4 {
+		drawHLine(img, x+r+2, x+w-r-3, y, sheen)
+	}
 }
 
 func drawRoundedBox(img *image.RGBA, x, y, w, h, r int, fill, border color.RGBA) {
@@ -721,7 +721,6 @@ func drawRoundedBox(img *image.RGBA, x, y, w, h, r int, fill, border color.RGBA)
 	if r*2 > h {
 		r = h / 2
 	}
-	// Fast interior fills using draw.Draw (zero per-pixel Hypot on interior!)
 	if w > 2*r {
 		draw.Draw(img, image.Rect(x+r, y+1, x+w-r, y+h-1), &image.Uniform{fill}, image.Point{}, draw.Src)
 		drawHLine(img, x+r, x+w-r-1, y, border)
@@ -735,7 +734,6 @@ func drawRoundedBox(img *image.RGBA, x, y, w, h, r int, fill, border color.RGBA)
 	if r <= 0 {
 		return
 	}
-	// Anti-alias ONLY the 4 r x r corner squares!
 	rf := float64(r)
 	corners := [4]struct{ x0, y0, cx, cy int }{
 		{x, y, x + r, y + r},
@@ -745,7 +743,7 @@ func drawRoundedBox(img *image.RGBA, x, y, w, h, r int, fill, border color.RGBA)
 	}
 	for _, co := range corners {
 		for py := co.y0; py < co.y0+r; py++ {
-			dy := math.Abs(float64(py-co.cy)) + 0.5
+			var dy float64
 			if py < co.cy {
 				dy = float64(co.cy-py) - 0.5
 			} else {
@@ -806,11 +804,6 @@ func drawGradientRoundedRect(img *image.RGBA, x, y, w, h, r int, from, to color.
 			}
 		}
 	}
-}
-
-func drawPill(img *image.RGBA, face font.Face, text string, x, y, w, h int, bg, border, fg color.RGBA) {
-	drawRoundedBox(img, x, y, w, h, h/2, bg, border)
-	drawTextCenter(img, face, text, x+w/2, y+h/2+4, fg)
 }
 
 func drawFilledCircle(img *image.RGBA, cx, cy, r float32, c color.RGBA) {
@@ -950,7 +943,6 @@ func shortCity(region string) string {
 	if r == "" {
 		return ""
 	}
-	// Strip region prefix like ap-, us-, eu-, sa-, me-, af-, ca-, uk-, il-, mx- and trailing -1/-2
 	parts := strings.Split(r, "-")
 	if len(parts) >= 3 {
 		city := parts[1]
@@ -972,6 +964,7 @@ func buildRegionSummary(nodes []NodeState) string {
 			regs = append(regs, r)
 		}
 	}
+	sort.Strings(regs)
 	if len(regs) == 0 {
 		return ""
 	}
@@ -979,7 +972,7 @@ func buildRegionSummary(nodes []NodeState) string {
 		return regs[0]
 	}
 	if len(regs) == 2 {
-		return regs[0] + " ⇄ " + regs[1]
+		return regs[0] + "  ·  " + regs[1]
 	}
 	return fmt.Sprintf("%d OCI Regions", len(regs))
 }

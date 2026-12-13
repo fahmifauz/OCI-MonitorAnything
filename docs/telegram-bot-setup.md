@@ -70,4 +70,4 @@ When you open your dashboard from the bot's **Mini App** button (requires HTTPS 
 | `/security` | Active alerts, SSH sessions, 24h failed SSH attempts, and Fail2ban bans |
 | `/ops` / `/controls` | Server controls: `nginx -t && reload`, journal vacuum, OCI sync, and SSL sweep |
 | `/settings` / `/lang [en\|id]` | Bot settings: live EN/ID switcher & daily report on/off + hour schedule |
-| `/digest [1h\|6h\|24h]` | Send the `1200×760` PNG telemetry chart + fleet matrix |
+| `/digest [1h\|6h\|24h]` | Send the `1080×840` mobile-first PNG telemetry chart + fleet matrix |

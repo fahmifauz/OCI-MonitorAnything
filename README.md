@@ -147,7 +147,7 @@ Add `TG_BOT_TOKEN`, `TG_BOT_USERNAME`, and `TG_CHAT_ID` to `/etc/oci-monitor-any
 | `/security` | Active alerts, SSH sessions, failed SSH (24h), and Fail2ban bans |
 | `/ops` · `/controls` | Server controls: `nginx -t && reload`, journal vacuum, OCI sync & SSL sweep |
 | `/settings` · `/lang` | Bot settings: live EN/ID switcher & daily report schedule toggle/hour |
-| `/digest [1h\|6h\|24h]` | Send the `1200×760` PNG visual telemetry & FinOps digest |
+| `/digest [1h\|6h\|24h]` | Send the `1080×840` mobile-first PNG telemetry digest (embedded Inter + JetBrains Mono) |
 
 </details>
 

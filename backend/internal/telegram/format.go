@@ -521,13 +521,16 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 		curr = "USD"
 	}
 	if title == "" {
-		title = c.AppName + " · " + L("Fleet Digest", "Laporan Armada")
+		title = c.AppName
 	}
-	statusBadge := L("ALL SYSTEMS OPERATIONAL", "SEMUA SISTEM NORMAL")
+	statusIcon := "🟢"
+	statusTxt := L("All Systems Operational", "Semua Normal")
 	if s.AlertsCritical > 0 || s.NodesOnline < s.NodesTotal {
-		statusBadge = fmt.Sprintf(L("ATTENTION · %d ACTIVE ALERTS", "PERHATIAN · %d PERINGATAN AKTIF"), s.AlertsActive)
+		statusIcon = "🚨"
+		statusTxt = fmt.Sprintf(L("%d Active Alerts", "%d Peringatan Aktif"), s.AlertsActive)
 	} else if s.AlertsActive > 0 {
-		statusBadge = fmt.Sprintf(L("%d SYSTEM WARNINGS", "%d PERINGATAN SISTEM"), s.AlertsActive)
+		statusIcon = "⚠️"
+		statusTxt = fmt.Sprintf(L("%d System Warnings", "%d Peringatan"), s.AlertsActive)
 	}
 	minSSL := minSSLDays(snap.Probes)
 	sslTxt := fmt.Sprintf("%d/%d %s", s.ProbesHealthy, s.ProbesTotal, L("OK", "Normal"))
@@ -536,21 +539,20 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 	} else if minSSL >= 0 {
 		sslTxt += fmt.Sprintf(" (min %d%s)", minSSL, L("d", " hr"))
 	}
-	freeTxt := L("Always Free · $0/mo", "Always Free · $0/bln")
+	costPill := L("$0/mo", "$0/bln")
 	if s.CostMTDTotal > 0.009 {
-		freeTxt = fmt.Sprintf(L("Billed %s %.2f MTD", "Tagihan %s %.2f MTD"), curr, s.CostMTDTotal)
+		costPill = fmt.Sprintf("%s %.2f", curr, s.CostMTDTotal)
 	}
-	rngLbl := RangeLabel(rangeLabel)
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("<h3>📊 %s</h3>", EscapeHTML(title)))
-	sb.WriteString(fmt.Sprintf("<p><mark>%s</mark> · %s <code>%s</code></p>", EscapeHTML(statusBadge), L("Range", "Rentang"), EscapeHTML(rngLbl)))
-
 	sb.WriteString(fmt.Sprintf(
-		`<figure><img src="tg://photo?id=chart"/><figcaption>%s (%s) · %s %d/100 · %s</figcaption></figure>`,
-		L("OCI Telemetry", "Telemetri OCI"), EscapeHTML(rngLbl), L("Score", "Skor"), s.HealthScore, EscapeHTML(freeTxt)))
+		"<p>%s <b>%s</b> · %s <code>%d/100</code> · <code>%s</code></p>",
+		statusIcon, EscapeHTML(statusTxt), L("Score", "Skor"), s.HealthScore, EscapeHTML(costPill)))
 
-	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Live Fleet Matrix", "Ringkasan Armada Langsung")))
+	sb.WriteString(`<figure><img src="tg://photo?id=chart"/></figure>`)
+
+	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Fleet Status", "Status Server")))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">CPU</th><th align="right">RAM</th><th align="right">Disk</th><th align="right">%s</th><th align="right">%s</th></tr>`,
 		L("Node", "Server"), L("Idle 7d", "Idle 7h"), L("Cost", "Biaya")))
 	for _, n := range snap.Nodes {
@@ -585,8 +587,8 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 	guardActive := countBudgetGuards(snap.Nodes)
 	netLine := formatInterconnectOneLine(snap.Interconnect)
 	sb.WriteString(fmt.Sprintf(
-		`<blockquote><b>%s:</b> <code>%s</code> · %s <code>%d/%d %s ($0.01)</code><br/><b>%s:</b> <code>%s</code><br/>%s</blockquote>`,
-		L("Cost & Guard", "Biaya & Pengaman"), EscapeHTML(freeTxt), L("Email OCI", "Email OCI"), guardActive, len(snap.Nodes), L("Active", "Aktif"),
+		`<blockquote>🛡️ <b>Always Free:</b> <code>%s</code> · %s <code>%d/%d ($0.01)</code><br/>🌐 <b>%s:</b> <code>%s</code><br/>⚡ %s</blockquote>`,
+		EscapeHTML(costPill), L("Guard", "Pengaman"), guardActive, len(snap.Nodes),
 		L("Endpoints", "Endpoint"), EscapeHTML(sslTxt), netLine))
 
 	if len(snap.Probes) > 0 {
@@ -602,21 +604,29 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 func formatInterconnectOneLine(ic protocol.InterconnectSnapshot) string {
 	if len(ic.Peers) > 0 {
 		p0 := ic.Peers[0]
-		hCity := shortCity(ic.HubRegion)
-		pCity := shortCity(p0.Region)
+		hCity := shortCityCompact(ic.HubRegion)
+		pCity := shortCityCompact(p0.Region)
 		if hCity == "" {
 			hCity = "Hub"
 		}
 		if pCity == "" {
 			pCity = p0.NodeID
 		}
-		val := L("measuring...", "mengukur...")
 		if p0.Reachable {
-			val = fmt.Sprintf("%.1f ms (CF %.1f ms · OCI %.1f ms)", p0.RTTMs, ic.CloudflareMs, ic.OCIAPIMs)
+			return fmt.Sprintf(`<b>%s ⇄ %s:</b> <code>%.1fms</code> · CF <code>%.1fms</code> · OCI <code>%.1fms</code>`,
+				EscapeHTML(hCity), EscapeHTML(pCity), p0.RTTMs, ic.CloudflareMs, ic.OCIAPIMs)
 		}
-		return fmt.Sprintf(`<b>%s ⇄ %s:</b> <code>%s</code>`, EscapeHTML(hCity), EscapeHTML(pCity), EscapeHTML(val))
+		return fmt.Sprintf(`<b>%s ⇄ %s:</b> <code>%s</code>`, EscapeHTML(hCity), EscapeHTML(pCity), L("measuring...", "mengukur..."))
 	}
-	return fmt.Sprintf(`<b>%s:</b> <code>CF %.1f ms · OCI API %.1f ms</code>`, L("Edge Latency", "Latensi Edge"), ic.CloudflareMs, ic.OCIAPIMs)
+	return fmt.Sprintf(`<b>%s:</b> CF <code>%.1fms</code> · OCI <code>%.1fms</code>`, L("Latency", "Latensi"), ic.CloudflareMs, ic.OCIAPIMs)
+}
+
+func shortCityCompact(region string) string {
+	c := shortCity(region)
+	if c == "Singapura" || c == "Singapore" {
+		return "SG"
+	}
+	return c
 }
 
 func FormatOverview(snap FleetSnapshot) string {
