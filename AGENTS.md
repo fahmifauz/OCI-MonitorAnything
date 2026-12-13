@@ -187,6 +187,8 @@ frontend/
                                 # StorageView, FinOpsView (Auto-Fill IAM + Edit Budget + Schedule),
                                 # RunbooksView, SecurityAuditView, AddNodeModal, CommandPalette
 deploy/                         # Generic systemd units, Nginx & Caddy examples
+docker-compose.yml              # All-in-One GHCR Docker Compose (Hub + Agent + Demo)
+docker-compose.agent.yml        # Secondary OCI node Agent Compose (GHCR)
 scripts/install.sh              # Universal installer & upgrader (all-in-one, hub, agent, --upgrade)
 ```
 

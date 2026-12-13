@@ -1,37 +1,76 @@
-# OCI-MonitorAnything Docker Compose
+# ==============================================================================
+# OCI-MonitorAnything — All-in-One Docker Compose (Hub + Agent)
+# Pre-built multi-arch image (linux/arm64 + linux/amd64):
+#   ghcr.io/whxxyu/oci-monitor-anything:latest
 #
-# Quick try (Demo Mode - zero OCI account needed):
-#   docker compose --profile demo up --build
+# Quick Start (All-in-One on an OCI VM):
+#   1. Change PANEL_PASSWORD and AGENT_TOKEN below (or put them in a .env file)
+#   2. Run: docker compose up -d
+#   3. Open: http://127.0.0.1:9105 (or your HTTPS reverse proxy domain)
 #
-# Hub Only (recommended when installing native systemd oci-noc-agent on OCI hosts):
-#   cp .env.hub.example hub.env && docker compose up -d hub
-#
-# Full All-in-One (Hub + Containerized Agent):
-#   Note: For full host systemd/journalctl/fail2ban inspection on OCI Linux VMs,
-#   installing the native 9MB agent via `scripts/install.sh --mode agent` is recommended.
+# Quick Try (Demo Mode — no OCI account needed):
+#   docker compose --profile demo up
+# ==============================================================================
 
 services:
   hub:
-    build: .
+    image: ghcr.io/whxxyu/oci-monitor-anything:latest
     container_name: oci-monitor-anything-hub
     restart: unless-stopped
-    env_file:
-      - ./hub.env
     environment:
       HUB_BIND: "0.0.0.0:9105"
       DB_PATH: "/var/lib/oci-monitor-anything/hub.db"
+      PORTAL_URL: "${PORTAL_URL:-http://127.0.0.1:9105}"
+      APP_NAME: "${APP_NAME:-OCI-MonitorAnything}"
+      APP_LANG: "${APP_LANG:-en}"
+      TIMEZONE: "${TIMEZONE:-UTC}"
+      PANEL_USER: "${PANEL_USER:-admin}"
+      PANEL_PASSWORD: "${PANEL_PASSWORD:-change-this-strong-password}"
+      AGENT_TOKEN: "${AGENT_TOKEN:-change-this-64-char-random-token}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-0}"
+      # Optional Telegram Bot & Mini App
+      TG_BOT_TOKEN: "${TG_BOT_TOKEN:-}"
+      TG_BOT_USERNAME: "${TG_BOT_USERNAME:-}"
+      TG_CHAT_ID: "${TG_CHAT_ID:-}"
+      TG_ALERTS_ENABLED: "${TG_ALERTS_ENABLED:-1}"
+      TG_DAILY_DIGEST: "${TG_DAILY_DIGEST:-1}"
+      TG_DAILY_DIGEST_HOUR: "${TG_DAILY_DIGEST_HOUR:-8}"
     ports:
-      - "127.0.0.1:9105:9105"
+      - "${HUB_LISTEN_IP:-127.0.0.1}:${HUB_PORT:-9105}:9105"
     volumes:
       - hub_data:/var/lib/oci-monitor-anything
     healthcheck:
       test: ["CMD", "/usr/local/bin/oci-noc-hub", "--healthcheck"]
       interval: 30s
       timeout: 5s
+      start_period: 10s
       retries: 3
 
+  agent:
+    image: ghcr.io/whxxyu/oci-monitor-anything:latest
+    container_name: oci-monitor-anything-agent
+    entrypoint: ["/usr/local/bin/oci-noc-agent"]
+    restart: unless-stopped
+    depends_on:
+      hub:
+        condition: service_healthy
+    network_mode: host
+    pid: host
+    environment:
+      HUB_WS_URL: "ws://127.0.0.1:${HUB_PORT:-9105}/api/agent/ws"
+      AGENT_TOKEN: "${AGENT_TOKEN:-change-this-64-char-random-token}"
+      NODE_ID: "${NODE_ID:-}"
+      OCI_ACCOUNT_TYPE: "${OCI_ACCOUNT_TYPE:-auto}"
+      AUTO_SETUP_BUDGET: "${AUTO_SETUP_BUDGET:-1}"
+      BUDGET_AMOUNT: "${BUDGET_AMOUNT:-0.01}"
+      BUDGET_EMAIL: "${BUDGET_EMAIL:-}"
+      BUDGET_ALERT_TYPE: "${BUDGET_ALERT_TYPE:-ACTUAL}"
+      FINOPS_INTERVAL_MIN: "${FINOPS_INTERVAL_MIN:-15}"
+    volumes:
+      - /etc/os-release:/host/etc/os-release:ro
+
   demo:
-    build: .
+    image: ghcr.io/whxxyu/oci-monitor-anything:latest
     profiles: ["demo"]
     container_name: oci-monitor-anything-demo
     command: ["--demo", "--demo-nodes", "2"]

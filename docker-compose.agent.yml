@@ -1,0 +1,31 @@
+# ==============================================================================
+# OCI-MonitorAnything — Secondary Server Agent (Docker)
+# Run on OCI servers #2..N to connect outbound to your Hub via WSS.
+# No inbound firewall ports required on secondary servers.
+#
+# Usage:
+#   HUB_WS_URL=wss://monitor.example.com/api/agent/ws \
+#   AGENT_TOKEN="<YOUR_AGENT_TOKEN>" \
+#   docker compose -f docker-compose.agent.yml up -d
+# ==============================================================================
+
+services:
+  agent:
+    image: ghcr.io/whxxyu/oci-monitor-anything:latest
+    container_name: oci-monitor-anything-agent
+    entrypoint: ["/usr/local/bin/oci-noc-agent"]
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    environment:
+      HUB_WS_URL: "${HUB_WS_URL:?Set HUB_WS_URL e.g. wss://monitor.example.com/api/agent/ws}"
+      AGENT_TOKEN: "${AGENT_TOKEN:?Set AGENT_TOKEN matching your Hub}"
+      NODE_ID: "${NODE_ID:-}"
+      OCI_ACCOUNT_TYPE: "${OCI_ACCOUNT_TYPE:-auto}"
+      AUTO_SETUP_BUDGET: "${AUTO_SETUP_BUDGET:-1}"
+      BUDGET_AMOUNT: "${BUDGET_AMOUNT:-0.01}"
+      BUDGET_EMAIL: "${BUDGET_EMAIL:-}"
+      BUDGET_ALERT_TYPE: "${BUDGET_ALERT_TYPE:-ACTUAL}"
+      FINOPS_INTERVAL_MIN: "${FINOPS_INTERVAL_MIN:-15}"
+    volumes:
+      - /etc/os-release:/host/etc/os-release:ro

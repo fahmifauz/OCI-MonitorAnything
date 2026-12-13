@@ -4,13 +4,25 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag to publish Docker image (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
 
 permissions:
   contents: write
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: whxxyu/oci-monitor-anything
 
 jobs:
   build:
-    name: Build ${{ matrix.goarch }}
+    name: Build Binaries (${{ matrix.goarch }})
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -68,7 +80,9 @@ jobs:
           path: dist/*.tar.gz
 
   publish:
+    name: Publish GitHub Release
     needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
@@ -84,7 +98,124 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ github.ref_name }}
           generate_release_notes: true
           files: |
             release-files/*.tar.gz
             release-files/checksums.txt
+
+  docker-build:
+    name: Build Docker Image (linux/${{ matrix.goarch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            goarch: amd64
+          - runner: ubuntu-24.04-arm
+            goarch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW="${GITHUB_REF_NAME}"
+          else
+            RAW="${{ github.event.inputs.version || 'v1.0.0' }}"
+          fi
+          CLEAN="${RAW#v}"
+          echo "tag=${RAW}" >> "$GITHUB_OUTPUT"
+          echo "clean=${CLEAN}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push linux/${{ matrix.goarch }} by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.goarch }}
+          build-args: |
+            VERSION=${{ steps.ver.outputs.clean }}
+          provenance: false
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=docker-${{ matrix.goarch }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.goarch }}
+
+      - name: Export image digest
+        run: |
+          mkdir -p /tmp/digests
+          DIGEST="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.goarch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-merge:
+    name: Publish Multi-Arch GHCR Manifest
+    needs: docker-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Create multi-arch manifest list (amd64 + arm64)
+        working-directory: /tmp/digests
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW="${GITHUB_REF_NAME}"
+          else
+            RAW="${{ github.event.inputs.version || 'v1.0.0' }}"
+          fi
+          CLEAN="${RAW#v}"
+          MINOR="${CLEAN%.*}"
+          MAJOR="${CLEAN%%.*}"
+
+          IMAGE="${REGISTRY}/${IMAGE_NAME}"
+          SOURCES=""
+          for f in *; do
+            SOURCES="${SOURCES} ${IMAGE}@sha256:${f}"
+          done
+
+          echo "Merging manifests into ${IMAGE}:{latest,${RAW},${CLEAN},${MINOR},${MAJOR}} from:${SOURCES}"
+          docker buildx imagetools create \
+            -t "${IMAGE}:latest" \
+            -t "${IMAGE}:${RAW}" \
+            -t "${IMAGE}:${CLEAN}" \
+            -t "${IMAGE}:${MINOR}" \
+            -t "${IMAGE}:${MAJOR}" \
+            ${SOURCES}
+
+          docker buildx imagetools inspect "${IMAGE}:latest"

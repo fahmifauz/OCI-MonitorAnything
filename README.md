@@ -34,6 +34,7 @@
 
 ### 1. Single OCI Server (All-in-One)
 
+**Option A — Native Binary (Recommended for full `systemd` / `journalctl` / `fail2ban` host control):**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
   | sudo bash -s -- --mode all-in-one
@@ -56,6 +57,15 @@ curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scr
 
 </details>
 
+**Option B — Pre-Built Docker Image (`linux/arm64` & `linux/amd64`, zero build):**
+```bash
+curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.yml
+# Set PANEL_PASSWORD and AGENT_TOKEN in .env (or inside docker-compose.yml), then:
+docker compose up -d
+```
+
+> Pulls `ghcr.io/whxxyu/oci-monitor-anything:latest` directly with both Hub and Agent included. All OCI FinOps (`$0.01` guard, Free Tier vs PAYG, 7d idle), host CPU/RAM/Disk/Network/TCP metrics, SSL monitoring, and Telegram Bot/Mini App work out of the box without `systemd`. *(If you also want host `systemd`/`journalctl`/`fail2ban` inspection, run the Hub in Docker and install the 9 MB native agent on the host.)*
+
 ### 2. Add More OCI Servers (Multi-Instance)
 
 Click **`+ Add Server`** inside the Web UI for a copy-pasteable command, or run on any secondary OCI server (outbound WSS only — no inbound firewall port required):
@@ -68,15 +78,26 @@ curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scr
     --token "<YOUR_AGENT_TOKEN>"
 ```
 
+<details>
+<summary>Or connect a secondary OCI server with Docker</summary>
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.agent.yml
+HUB_WS_URL="wss://monitor.example.com/api/agent/ws" \
+AGENT_TOKEN="<YOUR_AGENT_TOKEN>" \
+docker compose -f docker-compose.agent.yml up -d
+```
+
+</details>
+
 ### 3. Try Locally in Demo Mode (No OCI Account Needed)
 
 ```bash
-git clone https://github.com/whxxyu/OCI-MonitorAnything.git
-cd OCI-MonitorAnything
-make demo
+docker run --rm -p 9105:9105 -e HUB_BIND=0.0.0.0:9105 -e COOKIE_SECURE=0 \
+  ghcr.io/whxxyu/oci-monitor-anything:latest --demo --demo-nodes 2
 ```
 
-Open `http://127.0.0.1:9105` and sign in with `admin` / `demo` (or run `docker compose --profile demo up --build`).
+Open `http://127.0.0.1:9105` and sign in with `admin` / `demo` (or clone and run `make demo`).
 
 ---
 

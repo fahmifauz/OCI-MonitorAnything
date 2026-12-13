@@ -20,9 +20,18 @@ COPY --from=frontend-builder /src/frontend/dist/ ./internal/webui/dist/
 RUN CGO_ENABLED=1 go build -ldflags="-s -w -X main.version=${VERSION}" -o /out/oci-noc-hub ./cmd/hub
 RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${VERSION}" -o /out/oci-noc-agent ./cmd/agent
 
-# Stage 3: Minimal Production Runtime Image
+# Stage 3: Minimal Production Runtime Image (supports both Hub & Agent entrypoints)
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+ARG VERSION=1.0.0
+LABEL org.opencontainers.image.title="OCI-MonitorAnything" \
+      org.opencontainers.image.description="Self-hosted control plane, Always Free cost guard, and Telegram bot for Oracle Cloud Infrastructure (OCI)" \
+      org.opencontainers.image.url="https://github.com/whxxyu/OCI-MonitorAnything" \
+      org.opencontainers.image.source="https://github.com/whxxyu/OCI-MonitorAnything" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}"
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata iproute2 \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=go-builder /out/oci-noc-hub /usr/local/bin/oci-noc-hub
 COPY --from=go-builder /out/oci-noc-agent /usr/local/bin/oci-noc-agent
 RUN mkdir -p /var/lib/oci-monitor-anything

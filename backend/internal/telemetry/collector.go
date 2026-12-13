@@ -153,8 +153,12 @@ func (c *Collector) CollectMeta(agentVersion string) protocol.NodeMeta {
 		AgentVersion: agentVersion,
 	}
 
-	// OS pretty name
-	if data, err := os.ReadFile("/etc/os-release"); err == nil {
+	// OS pretty name (prefer host-mounted os-release when running inside Docker)
+	osReleasePath := "/etc/os-release"
+	if _, err := os.Stat("/host/etc/os-release"); err == nil {
+		osReleasePath = "/host/etc/os-release"
+	}
+	if data, err := os.ReadFile(osReleasePath); err == nil {
 		for _, line := range strings.Split(string(data), "\n") {
 			if strings.HasPrefix(line, "PRETTY_NAME=") {
 				meta.OS = strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), `"`)

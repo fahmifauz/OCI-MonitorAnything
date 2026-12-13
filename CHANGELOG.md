@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - **Idempotent Auto-Budget (`$0.01`) + Manual Edit:** Auto-detects OCI Console owner email via IAM and manages `oci-monitor-anything-free-guard` + email alert rule from Web UI, Telegram (`/budget`), and CLI (`--setup-budget`).
   - **CLI Preflight:** `oci-noc-agent --check-oci` validates IMDSv2, Instance Principal, Usage, Monitoring, Budgets, IAM Email, and Account Tier in 8 structured checks.
 - **Single-Binary Distribution (`//go:embed`):** React + TypeScript NOC dashboard embedded directly inside `oci-noc-hub` (`~9.7 MB`) alongside the static `oci-noc-agent` (`~9.0 MB`).
-- **Flagship Bilingual Web Dashboard (`EN` default + `ID`):**
+- **Bilingual Web Dashboard (`EN` default + `ID`):**
   - Adaptive 1-node & multi-node layouts across Overview, Endpoints & SSL, Network Mesh, Compute, Services & Live `journalctl` Logs, Storage & Disk Breakdown, FinOps, Runbooks, and Security & Audit Trail.
   - **Plug-and-Play Onboarding:** Auto-Fill OCI IAM Policy card (pre-filled with real `instance.id` from IMDSv2 + 1-click Copy), `+ Add Server` 1-line command modal, and Web UI Daily Telegram Report scheduler.
 - **Interactive Telegram Control Plane & Zero-Trust Mini App:**
@@ -26,5 +26,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Standalone `--demo` Mode:** Try 1..4 simulated anonymized OCI nodes locally (`oci-noc-hub --demo --demo-nodes 2`) with zero Oracle Cloud account required.
 - **Universal Installer, Docker, CI/CD & `AGENTS.md`:**
   - `scripts/install.sh` supporting `--mode all-in-one | hub | agent`, `--upgrade` (SQLite WAL backup + SHA256 verify), and 3 network exposure modes (`proxy`, `caddy`, `local`).
-  - Multi-stage `Dockerfile`, `docker-compose.yml`, GitHub Actions `CI` and multi-arch (`linux/arm64`, `linux/amd64`) `Release` pipelines.
+  - Pre-built multi-arch Docker image (`ghcr.io/whxxyu/oci-monitor-anything:latest`, `linux/arm64` & `linux/amd64`), `docker-compose.yml` (All-in-One Hub + Agent), `docker-compose.agent.yml` (secondary nodes), and GitHub Actions CI/Release pipelines.
   - Dedicated `AGENTS.md` playbook for AI coding and infrastructure agents.
