@@ -533,11 +533,13 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 		statusTxt = fmt.Sprintf(L("%d System Warnings", "%d Peringatan"), s.AlertsActive)
 	}
 	minSSL := minSSLDays(snap.Probes)
-	sslTxt := fmt.Sprintf("%d/%d %s", s.ProbesHealthy, s.ProbesTotal, L("OK", "Normal"))
+	sslVal := fmt.Sprintf("%d/%d %s", s.ProbesHealthy, s.ProbesTotal, L("OK", "Normal"))
+	sslNote := L("HTTPS/TLS check", "Pantau HTTPS/TLS")
 	if s.ProbesTotal == 0 {
-		sslTxt = L("None configured", "Belum ada")
+		sslVal = "—"
+		sslNote = L("None configured", "Belum ada")
 	} else if minSSL >= 0 {
-		sslTxt += fmt.Sprintf(" (min %d%s)", minSSL, L("d", " hr"))
+		sslNote = fmt.Sprintf("SSL min %d%s", minSSL, L("d", " hr"))
 	}
 	costPill := L("$0/mo", "$0/bln")
 	if s.CostMTDTotal > 0.009 {
@@ -585,11 +587,15 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 	sb.WriteString(`</table>`)
 
 	guardActive := countBudgetGuards(snap.Nodes)
-	netLine := formatInterconnectOneLine(snap.Interconnect)
-	sb.WriteString(fmt.Sprintf(
-		`<blockquote>🛡️ <b>Always Free:</b> <code>%s</code> · %s <code>%d/%d ($0.01)</code><br/>🌐 <b>%s:</b> <code>%s</code><br/>⚡ %s</blockquote>`,
-		EscapeHTML(costPill), L("Guard", "Pengaman"), guardActive, len(snap.Nodes),
-		L("Endpoints", "Endpoint"), EscapeHTML(sslTxt), netLine))
+	sb.WriteString(`<table bordered striped compact>`)
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`,
+		L("Summary", "Ringkasan"), L("Status", "Status"), L("Detail", "Keterangan")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ Always Free</td><td align="right"><b>%s</b></td><td>%s %d/%d ($0.01)</td></tr>`,
+		EscapeHTML(costPill), L("Guard", "Pengaman"), guardActive, len(snap.Nodes)))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🌐 %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
+		L("Endpoints", "Endpoint"), EscapeHTML(sslVal), EscapeHTML(sslNote)))
+	sb.WriteString(formatInterconnectTableRow(snap.Interconnect))
+	sb.WriteString(`</table>`)
 
 	if len(snap.Probes) > 0 {
 		sb.WriteString(fmt.Sprintf(`<details><summary>🌐 %s (%d)</summary>`, L("All Endpoints & TLS Expiry", "Seluruh Endpoint & Masa Berlaku TLS"), len(snap.Probes)))
@@ -601,7 +607,7 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 	return sb.String()
 }
 
-func formatInterconnectOneLine(ic protocol.InterconnectSnapshot) string {
+func formatInterconnectTableRow(ic protocol.InterconnectSnapshot) string {
 	if len(ic.Peers) > 0 {
 		p0 := ic.Peers[0]
 		hCity := shortCityCompact(ic.HubRegion)
@@ -612,13 +618,15 @@ func formatInterconnectOneLine(ic protocol.InterconnectSnapshot) string {
 		if pCity == "" {
 			pCity = p0.NodeID
 		}
+		val := L("measuring...", "mengukur...")
 		if p0.Reachable {
-			return fmt.Sprintf(`<b>%s ⇄ %s:</b> <code>%.1fms</code> · CF <code>%.1fms</code> · OCI <code>%.1fms</code>`,
-				EscapeHTML(hCity), EscapeHTML(pCity), p0.RTTMs, ic.CloudflareMs, ic.OCIAPIMs)
+			val = fmt.Sprintf("%.1f ms", p0.RTTMs)
 		}
-		return fmt.Sprintf(`<b>%s ⇄ %s:</b> <code>%s</code>`, EscapeHTML(hCity), EscapeHTML(pCity), L("measuring...", "mengukur..."))
+		return fmt.Sprintf(`<tr><td>⚡ %s ⇄ %s</td><td align="right"><b>%s</b></td><td>CF %.1fms · OCI %.1fms</td></tr>`,
+			EscapeHTML(hCity), EscapeHTML(pCity), EscapeHTML(val), ic.CloudflareMs, ic.OCIAPIMs)
 	}
-	return fmt.Sprintf(`<b>%s:</b> CF <code>%.1fms</code> · OCI <code>%.1fms</code>`, L("Latency", "Latensi"), ic.CloudflareMs, ic.OCIAPIMs)
+	return fmt.Sprintf(`<tr><td>⚡ %s</td><td align="right"><b>CF %.1f ms</b></td><td>OCI API %.1f ms</td></tr>`,
+		L("Edge Latency", "Latensi Edge"), ic.CloudflareMs, ic.OCIAPIMs)
 }
 
 func shortCityCompact(region string) string {
