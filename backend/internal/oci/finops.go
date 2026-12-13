@@ -216,6 +216,7 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 
 	var rawOCPUH, rawGBH float64
 	var hasA1Hours bool
+	var runningOCPU, runningRAM float64
 	var limitA1OCPU, limitA1RAM int64
 	var regionCount int
 
@@ -281,12 +282,14 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 		if compID == "" {
 			compID = tenancy
 		}
-		ocpu, ramGB, errC := fetchComputeCapacity(ctx, prov, region, compID)
+		ocpu, ramGB, runOCPU, runRAM, errC := fetchComputeCapacity(ctx, prov, region, compID)
 		if errC == nil && (ocpu > 0 || ramGB > 0) {
 			mu.Lock()
 			anySuccess = true
 			snap.OCPUUsed = ocpu
 			snap.RAMGBUsed = ramGB
+			runningOCPU = runOCPU
+			runningRAM = runRAM
 			mu.Unlock()
 		}
 		diskGB, errS := fetchStorageCapacity(ctx, prov, region, tenancy, compID)
@@ -419,7 +422,15 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 	)
 	_, _, ocpuHourLimit, gbHourLimit := AccountTierLimits(tier)
 	if hasA1Hours {
-		if sec := BuildA1HoursSection(rawOCPUH, rawGBH, ocpuHourLimit, gbHourLimit, time.Now().UTC()); sec != nil {
+		projRateOCPU := runningOCPU
+		projRateRAM := runningRAM
+		if projRateOCPU <= 0 {
+			projRateOCPU = snap.OCPUUsed
+		}
+		if projRateRAM <= 0 {
+			projRateRAM = snap.RAMGBUsed
+		}
+		if sec := BuildA1HoursSection(rawOCPUH, rawGBH, projRateOCPU, projRateRAM, ocpuHourLimit, gbHourLimit, time.Now().UTC()); sec != nil {
 			snap.Sections = append(snap.Sections, *sec)
 		}
 	}
@@ -573,7 +584,7 @@ func (c *Collector) RunPreflightCheck(ctx context.Context) []CheckResult {
 	if compID == "" {
 		compID = tenancy
 	}
-	ocpuUsed, ramUsed, _ := fetchComputeCapacity(ctx, prov, region, compID)
+	ocpuUsed, ramUsed, _, _, _ := fetchComputeCapacity(ctx, prov, region, compID)
 	if ocpuUsed == 0 {
 		ocpuUsed = inst.ShapeConfig.OCPUs
 	}
@@ -810,20 +821,39 @@ func fetchA1MonthlyHoursRaw(ctx context.Context, client usageapi.UsageapiClient,
 	return ocpuH, gbH, true, nil
 }
 
-// BuildA1HoursSection formats monthly A1 compute hours with projected burn-rate against tier free limits.
-func BuildA1HoursSection(ocpuH, gbH, ocpuLim, gbLim float64, now time.Time) *protocol.FinOpsSection {
+// BuildA1HoursSection formats monthly A1 compute hours with accurate end-of-month projection.
+// When active running A1 capacity is known, projects exact 24/7 burn through month-end (UTC):
+//   projected = used + (runningCapacity * remainingHoursInMonth)
+// Falls back to linear month-to-date extrapolation only when active capacity is unavailable.
+func BuildA1HoursSection(ocpuH, gbH, runningOCPU, runningRAM, ocpuLim, gbLim float64, now time.Time) *protocol.FinOpsSection {
 	if ocpuH == 0 && gbH == 0 {
 		return nil
 	}
-	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	nowUTC := now.UTC()
+	monthStart := time.Date(nowUTC.Year(), nowUTC.Month(), 1, 0, 0, 0, 0, time.UTC)
 	nextMonth := monthStart.AddDate(0, 1, 0)
+	remainingHours := nextMonth.Sub(nowUTC).Hours()
+	if remainingHours < 0 {
+		remainingHours = 0
+	}
+
 	daysInMonth := nextMonth.Sub(monthStart).Hours() / 24.0
-	elapsedDays := now.Sub(monthStart).Hours() / 24.0
+	elapsedDays := nowUTC.Sub(monthStart).Hours() / 24.0
 	if elapsedDays < 0.25 {
 		elapsedDays = 0.25
 	}
-	projOCPU := ocpuH / elapsedDays * daysInMonth
-	projGB := gbH / elapsedDays * daysInMonth
+
+	var projOCPU, projGB float64
+	if runningOCPU > 0 {
+		projOCPU = ocpuH + runningOCPU*remainingHours
+	} else {
+		projOCPU = ocpuH / elapsedDays * daysInMonth
+	}
+	if runningRAM > 0 {
+		projGB = gbH + runningRAM*remainingHours
+	} else {
+		projGB = gbH / elapsedDays * daysInMonth
+	}
 
 	statusOCPU := "ok"
 	if projOCPU > ocpuLim {
@@ -853,10 +883,10 @@ func BuildA1HoursSection(ocpuH, gbH, ocpuLim, gbLim float64, now time.Time) *pro
 	}
 }
 
-func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider, region, compartmentID string) (float64, float64, error) {
+func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider, region, compartmentID string) (totalOCPU, totalRAM, runningOCPU, runningRAM float64, err error) {
 	client, err := core.NewComputeClientWithConfigurationProvider(prov)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, 0, err
 	}
 	if region != "" {
 		client.SetRegion(region)
@@ -864,7 +894,6 @@ func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider
 	cctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
-	var ocpu, ramGB float64
 	var page *string
 	for {
 		resp, err := client.ListInstances(cctx, core.ListInstancesRequest{
@@ -872,7 +901,7 @@ func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider
 			Page:          page,
 		})
 		if err != nil {
-			return ocpu, ramGB, err
+			return totalOCPU, totalRAM, runningOCPU, runningRAM, err
 		}
 		for _, inst := range resp.Items {
 			if inst.LifecycleState == core.InstanceLifecycleStateTerminated || inst.LifecycleState == core.InstanceLifecycleStateTerminating {
@@ -883,11 +912,18 @@ func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider
 				shape = strings.ToLower(*inst.Shape)
 			}
 			if strings.Contains(shape, "a1") && inst.ShapeConfig != nil {
+				var instOCPU, instRAM float64
 				if inst.ShapeConfig.Ocpus != nil {
-					ocpu += float64(*inst.ShapeConfig.Ocpus)
+					instOCPU = float64(*inst.ShapeConfig.Ocpus)
 				}
 				if inst.ShapeConfig.MemoryInGBs != nil {
-					ramGB += float64(*inst.ShapeConfig.MemoryInGBs)
+					instRAM = float64(*inst.ShapeConfig.MemoryInGBs)
+				}
+				totalOCPU += instOCPU
+				totalRAM += instRAM
+				if inst.LifecycleState == core.InstanceLifecycleStateRunning || inst.LifecycleState == core.InstanceLifecycleStateStarting {
+					runningOCPU += instOCPU
+					runningRAM += instRAM
 				}
 			}
 		}
@@ -896,7 +932,7 @@ func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider
 		}
 		page = resp.OpcNextPage
 	}
-	return ocpu, ramGB, nil
+	return totalOCPU, totalRAM, runningOCPU, runningRAM, nil
 }
 
 func fetchStorageCapacity(ctx context.Context, prov common.ConfigurationProvider, region, tenancy, compartmentID string) (float64, error) {
