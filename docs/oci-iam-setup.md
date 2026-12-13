@@ -9,31 +9,29 @@ Setup takes **2 minutes** in the Oracle Cloud Console and only needs to be done 
 
 ## Step 1: Create a Dynamic Group
 
+> [!IMPORTANT]
+> Stay inside your tenancy's built-in **`Default`** Identity Domain — do **not** create a separate Identity Domain.
+
 1. Open **OCI Console** → **Identity & Security** → **Domains** → **Default** (or **Dynamic Groups** in legacy tenancies) → **Dynamic Groups** → **Create Dynamic Group**.
-2. Set the name to:
+2. Set the name to (click the copy icon on the right):
    ```text
    oci-monitor-anything-nodes
    ```
 3. Add a **Matching Rule** (choose one option):
 
-   **Option A — Scope to specific instance(s) (Recommended, least-privilege):**
+   **Option A — Scope to an entire compartment / root tenancy (Simplest for 1 or more servers in the tenancy):**
    ```text
-   instance.id = 'ocid1.instance.oc1.<region>.<your-instance-id>'
-   ```
-   *(For multiple instances in the same tenancy, wrap in `Any { ... }`:)*
-   ```text
-   Any {
-     instance.id = 'ocid1.instance.oc1.<region>.<instance-1>',
-     instance.id = 'ocid1.instance.oc1.<region>.<instance-2>'
-   }
+   ANY {instance.compartment.id = 'ocid1.tenancy.oc1..<your-tenancy-or-compartment-ocid>'}
    ```
 
-   **Option B — Scope to an entire compartment:**
+   **Option B — Scope to specific instance(s) (Strictest least-privilege):**
    ```text
-   instance.compartment.id = 'ocid1.compartment.oc1..<your-compartment-id>'
+   ANY {instance.id = 'ocid1.instance.oc1.<region>.<your-instance-id>'}
    ```
+   *(For multiple instances in the same tenancy, list them comma-separated inside `ANY { ... }`.)*
 
-> **Tip:** Open the **FinOps** tab in `OCI-MonitorAnything` Web UI — it automatically detects your server's exact `instance.id` via IMDSv2 and pre-fills the matching rule with a 1-click **Copy** button!
+> [!TIP]
+> Open the **FinOps** tab in `OCI-MonitorAnything` Web UI and click **🔑 IAM** on any server card — it automatically detects both your `compartment.id` and `instance.id` via IMDSv2 with **1-click Copy** buttons for the Dynamic Group name, Matching Rule, Policy name, and all 6 statements!
 > You can also print your exact OCIDs from the CLI with `oci-noc-agent --check-oci`.
 
 ---

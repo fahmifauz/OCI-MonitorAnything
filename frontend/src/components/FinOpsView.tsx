@@ -710,20 +710,29 @@ const IAMAutoFillCard: React.FC<{
 }> = ({ node, errors, onVerify, verifying }) => {
   const { L } = useI18n()
   const [copiedKey, setCopiedKey] = useState('')
+  const [ruleScope, setRuleScope] = useState<'compartment' | 'instance'>(
+    node.compartment_ocid ? 'compartment' : 'instance'
+  )
 
-  const matchingRule = node.instance_ocid
-    ? `instance.id = '${node.instance_ocid}'`
-    : node.compartment_ocid
-    ? `instance.compartment.id = '${node.compartment_ocid}'`
-    : `instance.id = '<your-instance-ocid>'`
+  const dgName = 'oci-monitor-anything-nodes'
+  const policyName = 'oci-monitor-anything-policy'
+
+  const matchingRule =
+    ruleScope === 'compartment' && node.compartment_ocid
+      ? `ANY {instance.compartment.id = '${node.compartment_ocid}'}`
+      : node.instance_ocid
+      ? `ANY {instance.id = '${node.instance_ocid}'}`
+      : node.compartment_ocid
+      ? `ANY {instance.compartment.id = '${node.compartment_ocid}'}`
+      : `ANY {instance.compartment.id = '<your-compartment-or-tenancy-ocid>'}`
 
   const policyStatements = [
-    'Allow dynamic-group oci-monitor-anything-nodes to read usage-reports in tenancy',
-    'Allow dynamic-group oci-monitor-anything-nodes to manage usage-budgets in tenancy',
-    'Allow dynamic-group oci-monitor-anything-nodes to read metrics in tenancy',
-    'Allow dynamic-group oci-monitor-anything-nodes to read instance-family in tenancy',
-    'Allow dynamic-group oci-monitor-anything-nodes to read volume-family in tenancy',
-    'Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy',
+    `Allow dynamic-group ${dgName} to read usage-reports in tenancy`,
+    `Allow dynamic-group ${dgName} to manage usage-budgets in tenancy`,
+    `Allow dynamic-group ${dgName} to read metrics in tenancy`,
+    `Allow dynamic-group ${dgName} to read instance-family in tenancy`,
+    `Allow dynamic-group ${dgName} to read volume-family in tenancy`,
+    `Allow dynamic-group ${dgName} to read users in tenancy`,
   ].join('\n')
 
   const copyText = (key: string, text: string) => {
@@ -733,17 +742,17 @@ const IAMAutoFillCard: React.FC<{
   }
 
   return (
-    <div className="rounded-xl p-4 bg-amber-500/8 border border-amber-500/25 space-y-3 text-xs">
+    <div className="rounded-xl p-4 bg-amber-500/8 border border-amber-500/25 space-y-3.5 text-xs">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="font-semibold text-amber-300 flex items-center gap-1.5">
             <KeyRound className="h-3.5 w-3.5" />
             {L('OCI Instance Principal IAM Setup (Zero API Keys)', 'Setup OCI Instance Principal IAM (Tanpa API Key)')}
           </div>
-          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
             {L(
-              'Create this Dynamic Group & Policy once in OCI Console → Identity & Security.',
-              'Buat Dynamic Group & Policy berikut satu kali di OCI Console → Identity & Security.'
+              'Set up once in OCI Console → Identity & Security. Stay inside the Default Identity Domain (do not create a new domain).',
+              'Pasang satu kali di OCI Console → Identity & Security. Tetap gunakan Domain bawaan Default (jangan buat Identity Domain baru).'
             )}
           </p>
         </div>
@@ -757,12 +766,63 @@ const IAMAutoFillCard: React.FC<{
       </div>
 
       {/* Step 1: Dynamic Group */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-          <span>
-            1. Dynamic Group: <strong className="text-[var(--text-primary)]">oci-monitor-anything-nodes</strong>
-          </span>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">
+              1. Dynamic Group
+            </span>
+            <span className="text-[10.5px] font-mono">
+              (Domains → Default → Dynamic groups)
+            </span>
+          </div>
           <button
+            type="button"
+            onClick={() => copyText('dg_name', dgName)}
+            title={L('Click to copy Dynamic Group name', 'Klik untuk salin nama Dynamic Group')}
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#050710] border border-[var(--border-subtle)] hover:border-cyan-500/50 text-[var(--text-primary)] font-mono text-[11px] cursor-pointer transition-colors"
+          >
+            <span>{dgName}</span>
+            {copiedKey === 'dg_name' ? (
+              <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+            ) : (
+              <Copy className="h-3 w-3 text-cyan-400 shrink-0" />
+            )}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+          <div className="inline-flex items-center gap-1">
+            <span>{L('Matching Rule:', 'Aturan (Matching Rule):')}</span>
+            {node.compartment_ocid && node.instance_ocid && (
+              <span className="inline-flex rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 ml-1">
+                <button
+                  type="button"
+                  onClick={() => setRuleScope('compartment')}
+                  className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
+                    ruleScope === 'compartment'
+                      ? 'bg-cyan-500/20 text-cyan-300'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Compartment
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRuleScope('instance')}
+                  className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
+                    ruleScope === 'instance'
+                      ? 'bg-cyan-500/20 text-cyan-300'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Instance
+                </button>
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
             onClick={() => copyText('dg', matchingRule)}
             className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 cursor-pointer"
           >
@@ -776,18 +836,40 @@ const IAMAutoFillCard: React.FC<{
       </div>
 
       {/* Step 2: Policy Statements */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-          <span>
-            2. Policy (Root Compartment):{' '}
-            <strong className="text-[var(--text-primary)]">oci-monitor-anything-policy</strong>
-          </span>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-[var(--text-secondary)]">
+              2. {L('IAM Policy', 'Policy IAM')}
+            </span>
+            <span className="text-[10.5px] font-mono">
+              (Policies → Root Compartment → Show manual editor)
+            </span>
+          </div>
           <button
+            type="button"
+            onClick={() => copyText('pol_name', policyName)}
+            title={L('Click to copy Policy name', 'Klik untuk salin nama Policy')}
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#050710] border border-[var(--border-subtle)] hover:border-emerald-500/50 text-[var(--text-primary)] font-mono text-[11px] cursor-pointer transition-colors"
+          >
+            <span>{policyName}</span>
+            {copiedKey === 'pol_name' ? (
+              <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+            ) : (
+              <Copy className="h-3 w-3 text-emerald-400 shrink-0" />
+            )}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
+          <span>{L('Policy Statements (6 lines):', 'Isi Policy (6 baris):')}</span>
+          <button
+            type="button"
             onClick={() => copyText('pol', policyStatements)}
             className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 cursor-pointer"
           >
             {copiedKey === 'pol' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-            {copiedKey === 'pol' ? L('Copied', 'Tersalin') : L('Copy 6 Statements', 'Salin 6 Policy')}
+            {copiedKey === 'pol' ? L('Copied', 'Tersalin') : L('Copy 6 Statements', 'Salin 6 Baris')}
           </button>
         </div>
         <pre className="p-2.5 rounded-lg bg-[#050710] text-emerald-300 font-mono text-[10.5px] leading-relaxed overflow-x-auto">
