@@ -35,7 +35,11 @@ import (
 	"oci-monitor-anything/internal/webui"
 )
 
-const hubVersion = "1.0.0"
+var version = "1.0.0"
+
+func hubVersion() string {
+	return strings.TrimPrefix(strings.TrimSpace(version), "v")
+}
 
 type NodeLiveCache struct {
 	Metric    *protocol.MetricSample     `json:"metric,omitempty"`
@@ -93,10 +97,28 @@ func main() {
 	demoMode := flag.Bool("demo", false, "Run in standalone demo mode with realistic anonymized OCI telemetry")
 	demoNodes := flag.Int("demo-nodes", 2, "Number of simulated OCI nodes in --demo mode (1..3)")
 	showVersion := flag.Bool("version", false, "Print Hub version and exit")
+	healthCheck := flag.Bool("healthcheck", false, "Check local Hub /api/healthz endpoint and exit 0 if healthy")
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Printf("oci-noc-hub v%s\n", hubVersion)
+		fmt.Printf("oci-noc-hub v%s\n", hubVersion())
+		return
+	}
+	if *healthCheck {
+		cfg := config.LoadHub(false, 2)
+		host, port, err := net.SplitHostPort(cfg.Bind)
+		if err != nil || port == "" {
+			port = "9105"
+		}
+		if host == "" || host == "0.0.0.0" || host == "::" {
+			host = "127.0.0.1"
+		}
+		cl := &http.Client{Timeout: 4 * time.Second}
+		resp, err := cl.Get("http://" + net.JoinHostPort(host, port) + "/api/healthz")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		_ = resp.Body.Close()
 		return
 	}
 
@@ -242,7 +264,7 @@ func main() {
 
 	go func() {
 		log.Printf("[hub] %s v%s listening on http://%s (lang=%s, tz=%s, tg_enabled=%v, demo=%v)",
-			cfg.AppName, hubVersion, cfg.Bind, cfg.Lang, cfg.Timezone, eng.TelegramEnabled(), cfg.DemoMode)
+			cfg.AppName, hubVersion(), cfg.Bind, cfg.Lang, cfg.Timezone, eng.TelegramEnabled(), cfg.DemoMode)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("listen: %v", err)
 		}
@@ -476,7 +498,7 @@ func (h *Hub) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"status":           "ok",
 		"service":          h.cfg.AppName,
-		"version":          hubVersion,
+		"version":          hubVersion(),
 		"connected_agents": connected,
 		"demo_mode":        h.cfg.DemoMode,
 		"ts":               time.Now().Unix(),
@@ -496,7 +518,7 @@ func (h *Hub) handleConfig(w http.ResponseWriter, r *http.Request) {
 		TelegramConfigured: h.alerts.TelegramConfigured(),
 		TelegramEnabled:    h.alerts.TelegramEnabled(),
 		DemoMode:           h.cfg.DemoMode,
-		Version:            hubVersion,
+		Version:            hubVersion(),
 	})
 }
 
@@ -579,7 +601,7 @@ func (h *Hub) handleAgentCommand(w http.ResponseWriter, r *http.Request, user st
 func (h *Hub) handleMe(w http.ResponseWriter, r *http.Request) {
 	user, ok := h.auth.CurrentUser(r)
 	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]interface{}{"authenticated": false})
+		writeJSON(w, http.StatusOK, map[string]interface{}{"authenticated": false})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{

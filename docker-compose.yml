@@ -25,7 +25,7 @@ services:
     volumes:
       - hub_data:/var/lib/oci-monitor-anything
     healthcheck:
-      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:9105/api/healthz || exit 1"]
+      test: ["CMD", "/usr/local/bin/oci-noc-hub", "--healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3

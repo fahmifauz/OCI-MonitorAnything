@@ -52,19 +52,25 @@ type Collector struct {
 	budgetAmount    float64
 	budgetEmail     string
 	budgetName      string
-	accountType     string // "payg" or "free" (auto-inferred if empty)
+	budgetAlertType string // "ACTUAL" or "FORECAST"
+	accountType     string // "payg", "free", or ""/"auto" (auto-detected)
 
 	mu            sync.Mutex
 	autoBudgetRan bool
 }
 
 func NewCollector(nodeID string) *Collector {
-	autoBudget := envOr("AUTO_SETUP_BUDGET", "1") != "0"
+	rawAuto := strings.ToLower(strings.TrimSpace(envOr("AUTO_SETUP_BUDGET", "1")))
+	autoBudget := rawAuto != "0" && rawAuto != "false" && rawAuto != "no" && rawAuto != "off"
 	amt := DefaultBudgetAmount
 	if v := strings.TrimSpace(os.Getenv("BUDGET_AMOUNT")); v != "" {
 		if parsed, err := strconv.ParseFloat(v, 64); err == nil && parsed > 0 {
 			amt = parsed
 		}
+	}
+	alertType := strings.ToUpper(strings.TrimSpace(envOr("BUDGET_ALERT_TYPE", "ACTUAL")))
+	if alertType != "FORECAST" {
+		alertType = "ACTUAL"
 	}
 	return &Collector{
 		nodeID:          nodeID,
@@ -72,6 +78,7 @@ func NewCollector(nodeID string) *Collector {
 		budgetAmount:    amt,
 		budgetEmail:     strings.TrimSpace(os.Getenv("BUDGET_EMAIL")),
 		budgetName:      envOr("BUDGET_NAME", DefaultBudgetName),
+		budgetAlertType: alertType,
 		accountType:     strings.ToLower(strings.TrimSpace(os.Getenv("OCI_ACCOUNT_TYPE"))),
 	}
 }
@@ -379,7 +386,7 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 					Name:     c.budgetName,
 					Amount:   c.budgetAmount,
 					Email:    email,
-					RuleType: "ACTUAL",
+					RuleType: c.budgetAlertType,
 				}); err == nil {
 					if refreshed, rErr := fetchBudgetsSDK(ctx, bClient, tenancy); rErr == nil {
 						budgets = refreshed
@@ -672,8 +679,11 @@ func ApplyAccountTier(snap *protocol.FinOpsSnapshot, tier, source string) {
 
 func resolveAccountTier(manualTier string, limitA1OCPU, limitA1RAM int64, regionCount int, ocpuUsed, ramUsed, costMTD, costYest float64) (string, string) {
 	m := strings.ToLower(strings.TrimSpace(manualTier))
-	if m == "free" || m == "payg" {
-		return m, "manual"
+	switch m {
+	case "free", "free_tier", "free-tier", "always_free", "always-free":
+		return "free", "manual"
+	case "payg", "paid":
+		return "payg", "manual"
 	}
 	// 1. Authoritative OCI Limits API (requires optional `read limits in tenancy` policy)
 	if limitA1OCPU > 0 {
@@ -705,34 +715,36 @@ func resolveAccountTier(manualTier string, limitA1OCPU, limitA1RAM int64, region
 }
 
 func detectAccountTierSignals(ctx context.Context, prov common.ConfigurationProvider, region, tenancy string) (limitA1OCPU, limitA1RAM int64, regionCount int) {
-	// A. Query OCI Limits API (non-fatal if `read limits in tenancy` is not granted)
+	// A. Query OCI Limits API directly by exact limit name (non-fatal if `read limits in tenancy` is not granted).
+	// Filtering by Name avoids 100-item default pagination truncation and avoids matching reserved/regional counts.
 	if lc, err := limits.NewLimitsClientWithConfigurationProvider(prov); err == nil {
 		if region != "" {
 			lc.SetRegion(region)
 		}
-		cctx, cancel := context.WithTimeout(ctx, 12*time.Second)
-		resp, lErr := lc.ListLimitValues(cctx, limits.ListLimitValuesRequest{
-			CompartmentId: common.String(tenancy),
-			ServiceName:   common.String("compute"),
-		})
-		cancel()
-		if lErr == nil {
+		queryExactLimit := func(limitName string) int64 {
+			cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			resp, lErr := lc.ListLimitValues(cctx, limits.ListLimitValuesRequest{
+				CompartmentId: common.String(tenancy),
+				ServiceName:   common.String("compute"),
+				Name:          common.String(limitName),
+			})
+			if lErr != nil {
+				return 0
+			}
+			var maxVal int64
 			for _, it := range resp.Items {
 				if it.Name == nil || it.Value == nil || *it.Value <= 0 {
 					continue
 				}
-				name := strings.ToLower(*it.Name)
-				if !strings.Contains(name, "standard-a1") {
-					continue
-				}
-				if strings.Contains(name, "core") && *it.Value > limitA1OCPU {
-					limitA1OCPU = *it.Value
-				}
-				if strings.Contains(name, "memory") && *it.Value > limitA1RAM {
-					limitA1RAM = *it.Value
+				if strings.EqualFold(*it.Name, limitName) && *it.Value > maxVal {
+					maxVal = *it.Value
 				}
 			}
+			return maxVal
 		}
+		limitA1OCPU = queryExactLimit("standard-a1-core-count")
+		limitA1RAM = queryExactLimit("standard-a1-memory-count")
 	}
 
 	// B. Count subscribed regions (Free Tier strictly limited to 1 home region)

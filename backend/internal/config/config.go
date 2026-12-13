@@ -44,6 +44,18 @@ func envOr(k, def string) string {
 	return def
 }
 
+func envBool(k string, def bool) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(k)))
+	switch v {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return def
+	}
+}
+
 // LoadHub loads HubConfig from environment variables with safe open-source defaults.
 func LoadHub(demoMode bool, demoNodes int) HubConfig {
 	portalURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PORTAL_URL")), "/")
@@ -73,17 +85,13 @@ func LoadHub(demoMode bool, demoNodes int) HubConfig {
 		}
 	}
 
-	cookieSecureDefault := "0"
-	if strings.HasPrefix(portalURL, "https://") {
-		cookieSecureDefault = "1"
-	}
-	cookieSecure := envOr("COOKIE_SECURE", cookieSecureDefault) == "1"
+	cookieSecure := envBool("COOKIE_SECURE", strings.HasPrefix(portalURL, "https://"))
 
 	dailyHour, err := strconv.Atoi(envOr("TG_DAILY_DIGEST_HOUR", "8"))
 	if err != nil || dailyHour < -1 || dailyHour > 23 {
 		dailyHour = 8
 	}
-	if envOr("TG_DAILY_DIGEST", "1") == "0" {
+	if !envBool("TG_DAILY_DIGEST", true) {
 		dailyHour = -1
 	}
 
@@ -155,7 +163,7 @@ func LoadHub(demoMode bool, demoNodes int) HubConfig {
 		TGBotToken:      strings.TrimSpace(os.Getenv("TG_BOT_TOKEN")),
 		TGChatID:        strings.TrimSpace(os.Getenv("TG_CHAT_ID")),
 		TGBotUsername:   botUser,
-		TGEnabled:       envOr("TG_ALERTS_ENABLED", "1") == "1",
+		TGEnabled:       envBool("TG_ALERTS_ENABLED", true),
 		TGDailyHour:     dailyHour,
 		PeerPingTargets: peers,
 		OCIAPIPingHost:  strings.TrimSpace(os.Getenv("OCI_API_PING_HOST")),

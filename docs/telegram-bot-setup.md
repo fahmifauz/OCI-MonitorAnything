@@ -3,7 +3,7 @@
 `OCI-MonitorAnything` ships with a full interactive **Telegram Control Plane** featuring:
 - Zero-delay instant navigation (10+ views with inline keyboard switching)
 - Native Telegram HTML tables, collapsible blockquotes, and 1-tap `Copy IP` buttons
-- High-resolution **1440×860 PNG telemetry & FinOps charts** rendered natively in Go
+- High-resolution **1080×840 mobile-first PNG telemetry & FinOps charts** rendered natively in Go
 - **Daily Free-Tier Report** confirming `$0.00` spend, A1 quotas, idle safety, and email budget guards
 - **Zero-Trust Telegram Mini App Auto-Login** — opens the full Web Dashboard inside Telegram without typing a password
 

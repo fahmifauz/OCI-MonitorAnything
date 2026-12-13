@@ -22,7 +22,7 @@
 ## Highlights
 
 - **1-Instance & Multi-Instance Universal** — Deploy All-in-One on a single Always Free VM or connect multiple OCI instances across different regions and separate tenancies.
-- **100% Native Go OCI FinOps (`oci-go-sdk/v65`)** — Authenticates via Instance Principal (`IMDSv2`). No API keys on disk, no Python runtime, no OCI CLI.
+- **100% Native Go OCI FinOps (`oci-go-sdk/v65`)** — Authenticates via Instance Principal (`IMDSv2`) with automatic **Free Tier (`2 OCPU / 12 GB`) vs PAYG (`4 OCPU / 24 GB`)** detection. No API keys on disk, no Python runtime, no OCI CLI.
 - **Automatic `$0.01` Budget Guard + Manual Edit** — Auto-detects your OCI Console owner email and creates an idempotent `$0.01` budget alert (`oci-monitor-anything-free-guard`). Adjust anytime via Web UI, Telegram (`/budget`), or CLI (`--setup-budget`).
 - **7-Day OCI Idle Reclaim Protection** — Monitors official OCI `p95` CPU & RAM metrics against Oracle's `20%` reclaim threshold.
 - **Single-Binary Embedded UI (`~9 MB`)** — Full bilingual (`EN` / `ID`) React NOC dashboard embedded directly inside `oci-noc-hub`, paired with a static `oci-noc-agent` (`linux/arm64` & `linux/amd64`).
@@ -91,9 +91,10 @@ Allow dynamic-group oci-monitor-anything-nodes to read metrics in tenancy
 Allow dynamic-group oci-monitor-anything-nodes to read instance-family in tenancy
 Allow dynamic-group oci-monitor-anything-nodes to read volume-family in tenancy
 Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy
+Allow dynamic-group oci-monitor-anything-nodes to read limits in tenancy
 ```
 
-Verify all 7 OCI checks immediately from your server:
+Verify all 8 OCI checks immediately from your server:
 
 ```bash
 oci-noc-agent --check-oci
@@ -117,7 +118,7 @@ Multi-range charts (`15m`–`30d`), adaptive 1-node or multi-node comparison, pe
 
 <img src="docs/assets/dashboard-compute-demo.png" alt="Compute Telemetry & Fleet Comparison" width="100%" />
 
-### Telegram Native Go Visual Digest (`1200×760` PNG)
+### Telegram Native Go Visual Digest (`1080×840` PNG)
 
 Rendered natively in Go inside `oci-noc-hub` with zero browser overhead. Trigger via `/digest` or schedule daily.
 
@@ -130,7 +131,7 @@ Rendered natively in Go inside `oci-noc-hub` with zero browser overhead. Trigger
 Add `TG_BOT_TOKEN`, `TG_BOT_USERNAME`, and `TG_CHAT_ID` to `/etc/oci-monitor-anything/hub.env` to enable instant interactive commands, daily Always Free billing verification, and passwordless Mini App auto-login strictly restricted to your whitelisted Telegram ID.
 
 <details>
-<summary>View all 12 Telegram commands</summary>
+<summary>View all 13 Telegram commands</summary>
 
 | Command | Description |
 |---|---|
@@ -167,7 +168,7 @@ flowchart LR
         AGN -- "wss://monitor.example.com/api/agent/ws" --> HUB
     end
 
-    AG1 -. "IMDSv2 Instance Principal" .-> OCIAPI["OCI Native APIs<br/>Usage · Budgets · Monitoring · Compute · IAM"]
+    AG1 -. "IMDSv2 Instance Principal" .-> OCIAPI["OCI Native APIs<br/>Usage · Budgets · Monitoring · Compute · Limits · IAM"]
     AGN -. "IMDSv2 Instance Principal" .-> OCIAPI
     HUB <--> USER["Web NOC Dashboard & Telegram Mini App"]
 ```

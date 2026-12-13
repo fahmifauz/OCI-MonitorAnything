@@ -169,12 +169,12 @@ backend/
   internal/
     config/config.go            # All Hub env parsing (HUB_BIND, APP_LANG, TIMEZONE, etc.)
     protocol/types.go           # Shared Hub <-> Agent WebSocket & API JSON structs
-    oci/finops.go               # 100% Native Go OCI SDK (Usage, Budgets, Monitoring, Compute, Identity)
+    oci/finops.go               # 100% Native Go OCI SDK (Usage, Budgets, Monitoring, Compute, Limits, Identity)
     telemetry/collector.go      # Linux /proc, ss, systemd auto-discovery, IMDSv2 metadata
     store/store.go              # SQLite WAL store (nodes, metrics, finops, probes, alerts, audit, settings)
     prober/prober.go            # Synthetic HTTPS TTFB + TLS certificate expiry prober
     alert/engine.go             # Bilingual automated alert evaluator
-    telegram/                   # Bot API client, bilingual HTML views, 1200x760 Go PNG chart renderer
+    telegram/                   # Bot API client, bilingual HTML views, 1080x840 Go PNG chart renderer
     auth/                       # Session cookies + Zero-Trust Telegram Mini App HMAC-SHA256 verifier
     demo/demo.go                # Standalone --demo simulator (1..4 anonymized OCI nodes)
     webui/embed.go              # //go:embed all:dist single-binary React SPA mount

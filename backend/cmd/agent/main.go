@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -21,7 +22,11 @@ import (
 	"oci-monitor-anything/internal/telemetry"
 )
 
-const agentVersion = "1.0.0"
+var version = "1.0.0"
+
+func appVersion() string {
+	return strings.TrimPrefix(strings.TrimSpace(version), "v")
+}
 
 func main() {
 	checkOCI := flag.Bool("check-oci", false, "Run OCI IMDSv2 & IAM preflight diagnostics and exit")
@@ -34,7 +39,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Printf("oci-noc-agent v%s\n", agentVersion)
+		fmt.Printf("oci-noc-agent v%s\n", appVersion())
 		return
 	}
 
@@ -106,7 +111,7 @@ func main() {
 	_ = tel.CollectTopProcesses(15, 1)
 	time.Sleep(800 * time.Millisecond)
 
-	meta := tel.CollectMeta(agentVersion)
+	meta := tel.CollectMeta(appVersion())
 	log.Printf("[agent] starting node=%s region=%s hub=%s", nodeID, meta.Region, hubURL)
 
 	var (
@@ -115,7 +120,14 @@ func main() {
 		finopsNotify = make(chan protocol.FinOpsSnapshot, 4)
 	)
 
-	// Background OCI FinOps loop (startup + every 15m)
+	finopsInterval := 15 * time.Minute
+	if rawInt := strings.TrimSpace(os.Getenv("FINOPS_INTERVAL_MIN")); rawInt != "" {
+		if mins, err := strconv.Atoi(rawInt); err == nil && mins >= 5 && mins <= 1440 {
+			finopsInterval = time.Duration(mins) * time.Minute
+		}
+	}
+
+	// Background OCI FinOps loop (startup + FINOPS_INTERVAL_MIN, default 15m)
 	go func() {
 		runCollect := func() {
 			log.Printf("[agent] collecting OCI FinOps snapshot...")
@@ -127,11 +139,11 @@ func main() {
 			case finopsNotify <- snap:
 			default:
 			}
-			log.Printf("[agent] OCI FinOps collected status=%s cost_mtd=%.2f %s errors=%d",
-				snap.Status, snap.CostMTD, snap.Currency, len(snap.Errors))
+			log.Printf("[agent] OCI FinOps collected status=%s tier=%s(%s) cost_mtd=%.2f %s errors=%d",
+				snap.Status, snap.Account, snap.AccountSource, snap.CostMTD, snap.Currency, len(snap.Errors))
 		}
 		runCollect()
-		t := time.NewTicker(15 * time.Minute)
+		t := time.NewTicker(finopsInterval)
 		defer t.Stop()
 		for {
 			select {
@@ -148,9 +160,14 @@ func main() {
 		if ctx.Err() != nil {
 			return
 		}
+		sessStart := time.Now()
 		err := runSession(ctx, hubURL, nodeID, token, &meta, tel, fin, &finMu, &lastFinOps, finopsNotify)
 		if ctx.Err() != nil {
 			return
+		}
+		// Reset reconnect backoff after any healthy session so restarts reconnect in 2s
+		if time.Since(sessStart) >= 30*time.Second {
+			backoff = 2 * time.Second
 		}
 		log.Printf("[agent] disconnected: %v — reconnecting in %s", err, backoff)
 		select {
@@ -180,7 +197,7 @@ func runSession(
 	hdr := http.Header{}
 	hdr.Set("Authorization", "Bearer "+token)
 	hdr.Set("X-Node-ID", nodeID)
-	hdr.Set("User-Agent", "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OCI-NOC-Agent/"+agentVersion)
+	hdr.Set("User-Agent", "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OCI-NOC-Agent/"+appVersion())
 
 	dialer := websocket.Dialer{
 		HandshakeTimeout: 15 * time.Second,
@@ -211,7 +228,7 @@ func runSession(
 	})
 
 	// Send initial hello + metadata
-	*meta = tel.CollectMeta(agentVersion)
+	*meta = tel.CollectMeta(appVersion())
 	metaBytes, _ := json.Marshal(meta)
 	if err := sendJSON(protocol.WSMessage{Type: "hello", Payload: metaBytes}); err != nil {
 		return err
@@ -266,7 +283,7 @@ func runSession(
 			push.Security = &sec
 		}
 		if tick%100 == 0 {
-			*meta = tel.CollectMeta(agentVersion)
+			*meta = tel.CollectMeta(appVersion())
 			push.Meta = meta
 		}
 		tick++

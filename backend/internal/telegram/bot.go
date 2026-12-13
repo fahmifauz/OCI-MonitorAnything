@@ -90,7 +90,7 @@ func (b *Bot) registerCommands(ctx context.Context) {
 		{Command: "chart", Description: L("Render PNG telemetry chart (1h / 6h / 24h)", "Tampilkan grafik telemetri PNG (1 Jam / 6 Jam / 24 Jam)")},
 		{Command: "nodes", Description: L("Compute, per-core CPU & top processes", "Lihat komputasi, CPU per-core, dan proses terberat")},
 		{Command: "storage", Description: L("Boot volumes & directory breakdown", "Lihat kapasitas volume boot dan rincian direktori")},
-		{Command: "finops", Description: L("OCI billing, Always Free quotas & email guards", "Lihat tagihan OCI, kuota Always Free, dan pengaman email")},
+		{Command: "finops", Description: L("OCI billing, Always Free quotas & email guards", "Lihat tagihan OCI, kuota Always Free, dan batas biaya email")},
 		{Command: "ssl", Description: L("HTTPS endpoints latency & TLS certificate expiry", "Lihat latensi endpoint HTTPS dan masa berlaku sertifikat TLS")},
 		{Command: "network", Description: L("Interconnect RTT, VNIC throughput & open ports", "Lihat latensi koneksi, VNIC, dan port terbuka")},
 		{Command: "services", Description: L("Systemd services status across all nodes", "Lihat status layanan Systemd pada seluruh server")},

@@ -22,6 +22,8 @@ func TestResolveAccountTier(t *testing.T) {
 		wantSource  string
 	}{
 		{"manual free", "free", 80, 512, 2, 4, 24, 0, 0, "free", "manual"},
+		{"manual free_tier alias", "free_tier", 80, 512, 2, 4, 24, 0, 0, "free", "manual"},
+		{"manual auto falls through", "auto", 0, 0, 1, 2, 12, 0, 0, "free", "auto-default"},
 		{"manual payg", "payg", 2, 12, 1, 2, 12, 0, 0, "payg", "manual"},
 		{"limits api free", "", 2, 12, 1, 2, 12, 0, 0, "free", "limits-api"},
 		{"limits api payg", "", 80, 512, 1, 1, 6, 0, 0, "payg", "limits-api"},

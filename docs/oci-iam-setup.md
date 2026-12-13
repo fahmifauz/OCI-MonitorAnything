@@ -81,15 +81,18 @@ Run on your OCI server right after saving the policy (OCI IAM propagation typica
 oci-noc-agent --check-oci
 ```
 
-Expected output:
+Expected output (all 8 checks `[PASS]`):
 ```text
-[PASS] IMDSv2 Metadata         region=us-ashburn-1 shape=VM.Standard.A1.Flex
-[PASS] Instance Principal      authenticated via IMDSv2
-[PASS] OCI Usage API           MTD: USD 0.00 | Yesterday: USD 0.00
-[PASS] Compute & Storage       OCPU: 4.0/4 | RAM: 24.0/24 GB | Disk: 200/200 GB
-[PASS] OCI Monitoring API      Egress MTD: 12.4 GB | Idle 7d p95: 22.1%/28.4%
-[PASS] OCI Budgets API         1 active budget(s) detected
-[PASS] IAM Email Discovery     owner@example.com
+OCI-MonitorAnything Preflight Check (node=oci-node-1)
+------------------------------------------------------------
+[PASS] OCI IMDSv2 Metadata                      region=us-ashburn-1 shape=VM.Standard.A1.Flex (4 OCPU / 24 GB)
+[PASS] Instance Principal Auth                  provider initialized
+[PASS] Tenancy OCID                             ocid1.tenancy.oc1..a...xyz123
+[PASS] OCI Usage API (read usage-reports)       MTD=USD 0.00, Yesterday=USD 0.00
+[PASS] OCI Monitoring API (read metrics)        Egress MTD=12.40 GB
+[PASS] OCI Budgets API (usage-budgets)          1 active budget(s)
+[PASS] OCI IAM Email Detection (read users)     owner@example.com
+[PASS] OCI Account Tier (Free Tier vs PAYG)     PAYG (4 OCPU / 24 GB · 3000 OCPU-h / 18000 GB-h) [limits-api] (OCI A1 limit=80 OCPU)
 ```
 
 ---

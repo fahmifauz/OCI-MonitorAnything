@@ -160,6 +160,7 @@ func Seed(st *store.Store, nodeCount int) []protocol.NodeMeta {
 			TS:             now,
 			Region:         sp.Region,
 			Account:        "payg",
+			AccountSource:  "limits-api",
 			Currency:       "USD",
 			CostYesterday:  0,
 			CostMTD:        0,

@@ -8,7 +8,7 @@
 
 | Binary | Size | CGO | Responsibilities |
 |---|---:|---|---|
-| **`oci-noc-hub`** | ~9.7 MB | Yes (`mattn/go-sqlite3`) | Embedded React SPA (`//go:embed`), HTTP REST API, SSE live broadcaster, Agent WebSocket server, SQLite WAL time-series & state store, synthetic HTTPS/TLS prober, Alert Engine, Telegram Bot + 1200×760 PNG chart renderer, `--demo` simulator. |
+| **`oci-noc-hub`** | ~9.7 MB | Yes (`mattn/go-sqlite3`) | Embedded React SPA (`//go:embed`), HTTP REST API, SSE live broadcaster, Agent WebSocket server, SQLite WAL time-series & state store, synthetic HTTPS/TLS prober, Alert Engine, Telegram Bot + 1080×840 PNG chart renderer, `--demo` simulator. |
 | **`oci-noc-agent`** | ~9.0 MB | No (static Go binary) | Linux `/proc` & `syscall.Statfs` collector, systemd auto-discovery & `WATCH_SERVICES`, `journalctl` log reader, `ss`/`who`/`fail2ban` security inspector, OCI IMDSv2 metadata + 100% Native Go OCI FinOps SDK (`oci-go-sdk/v65`), reverse-tunnel WebSocket RPC executor. |
 
 Both binaries can run on the **same VM** (1-instance All-in-One via `ws://127.0.0.1:9105/api/agent/ws`) or span **multiple regions and separate OCI tenancies** (remote agents dial outbound over `wss://<hub-domain>/api/agent/ws` — no inbound firewall ports needed on secondary agents!).
@@ -37,8 +37,8 @@ When an operator requests logs, directory disk breakdown (`du`), service restart
 1. **IMDSv2 (`169.254.169.254/opc/v2/instance/`):** Auto-discovers `canonicalRegionName`, `id` (instance OCID), `compartmentId`, `tenantId`, and `shape`.
 2. **Usage API (`RequestSummarizedUsages`):**
    - `DAILY` / `COST` over last 30 days → MTD spend, yesterday's spend, billing currency, 30-day bar series.
-   - `MONTHLY` / `USAGE` → Ampere A1 `OCPU-h` (`3,000` limit) and `GB-h` (`18,000` limit) burn-rate projections.
-3. **Compute & Blockstorage APIs:** Sums running A1 OCPU/RAM and attached Boot/Block Volume gigabytes against Always Free quotas.
+   - `MONTHLY` / `USAGE` → Ampere A1 `OCPU-h` & `GB-h` burn-rate projections automatically scaled by detected account tier (**Free Tier**: `1,500 OCPU-h` / `9,000 GB-h`; **PAYG**: `3,000 OCPU-h` / `18,000 GB-h`).
+3. **Compute, Limits & Blockstorage APIs:** Detects **Free Tier (`2 OCPU / 12 GB`) vs PAYG (`4 OCPU / 24 GB`)** via OCI Limits API (`standard-a1-core-count`) with fallback to A1 capacity/region heuristics and per-server manual override; sums running A1 OCPU/RAM and attached Boot/Block Volume gigabytes against Always Free quotas.
 4. **Monitoring API (`SummarizeMetricsData`):**
    - `oci_vcn`: `VnicToNetworkBytes[1h].sum()` month-to-date against the 10 TB egress quota.
    - `oci_computeagent`: `CpuUtilization[1h].percentile(0.95)` & `MemoryUtilization[1h].percentile(0.95)` over 7 days against Oracle's 20% idle reclaim threshold.
