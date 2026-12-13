@@ -168,7 +168,7 @@ func (e *Engine) EvaluateTelemetry(nodeID string, m protocol.MetricSample, servi
 		}
 		e.triggerWithAction(key, "critical", nodeID, "systemd",
 			fmt.Sprintf(telegram.L("Service stopped: %s on %s", "Layanan berhenti: %s pada %s"), svc.Unit, nodeID),
-			fmt.Sprintf(telegram.L("Unit %s state is %s (%s)", "Status unit %s saat ini %s (%s)"), svc.Unit, svc.ActiveState, svc.SubState),
+			fmt.Sprintf(telegram.L("Unit %s detected as %s (%s)", "Unit %s terdeteksi %s (%s)"), svc.Unit, svc.ActiveState, svc.SubState),
 			restartUnit)
 	}
 

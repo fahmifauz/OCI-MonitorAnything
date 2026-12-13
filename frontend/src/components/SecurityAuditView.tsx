@@ -31,6 +31,24 @@ function isPublicBind(addr: string): boolean {
   return a === '0.0.0.0' || a === '*' || a === '::' || a === '[::]'
 }
 
+function fmtAlertDuration(startTs: number, resolvedTs: number | null | undefined, L: (en: string, id: string) => string): string {
+  if (!resolvedTs || resolvedTs < startTs) return ''
+  const sec = Math.max(1, resolvedTs - startTs)
+  if (sec < 60) return `${sec} ${L('sec', 'dtk')}`
+  const mins = Math.floor(sec / 60)
+  const rem = sec % 60
+  if (mins < 60) return rem > 0 ? `${mins} ${L('min', 'mnt')} ${rem} ${L('sec', 'dtk')}` : `${mins} ${L('min', 'mnt')}`
+  const hrs = Math.floor(mins / 60)
+  const rmins = mins % 60
+  return rmins > 0 ? `${hrs} ${L('hr', 'jam')} ${rmins} ${L('min', 'mnt')}` : `${hrs} ${L('hr', 'jam')}`
+}
+
+function formatPastDetail(detail: string): string {
+  return detail
+    .replace(/\bsaat ini\b/gi, 'sempat')
+    .replace(/\bstate is\b/gi, 'was')
+}
+
 export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
   nodes,
   alerts,
@@ -208,7 +226,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                 onClick={() => setConfirmClear(true)}
                 disabled={clearingResolved}
                 title={L('Clear resolved alert history', 'Bersihkan riwayat peringatan yang sudah teratasi')}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-mono aurora-elevated text-[var(--text-muted)] hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-medium bg-rose-500/12 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 hover:border-rose-400/45 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <Trash2 className="h-3 w-3" />
                 {L('Clear', 'Bersihkan')}
@@ -236,10 +254,11 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
           <div className="divide-y divide-[var(--border-subtle)]">
             {filteredAlerts.slice(0, 15).map((a) => {
               const isResolved = a.status === 'resolved'
+              const durLabel = isResolved ? fmtAlertDuration(a.ts, a.resolved_at, L) : ''
               return (
                 <div key={a.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center gap-2 text-[11px] font-mono">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
                       <span
                         className={`px-2 py-0.5 rounded font-bold uppercase ${
                           isResolved
@@ -257,6 +276,11 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                       </span>
                       <span className="text-cyan-400">{a.node_id || L('system', 'sistem')}</span>
                       <span className="text-[var(--text-muted)]">· {fmtRelative(a.updated_ts)}</span>
+                      {durLabel && (
+                        <span className="text-[var(--text-muted)]">
+                          · {L('Duration', 'Durasi')} {durLabel}
+                        </span>
+                      )}
                     </div>
                     <div
                       className={`text-xs sm:text-sm font-semibold flex items-center gap-1.5 ${
@@ -270,7 +294,18 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                       )}
                       {a.title}
                     </div>
-                    <div className="text-xs text-[var(--text-muted)]">{a.detail}</div>
+                    {isResolved ? (
+                      <div className="text-xs space-y-0.5">
+                        <div className="text-sky-300/90 font-medium">
+                          {L('Recovered and operating normally.', 'Sudah pulih dan berjalan normal.')}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {L('Initial event:', 'Riwayat awal:')} {formatPastDetail(a.detail)}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[var(--text-muted)]">{a.detail}</div>
+                    )}
                   </div>
                   {a.status === 'active' && (
                     <button
