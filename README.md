@@ -109,11 +109,15 @@ docker compose -f docker-compose.agent.yml up -d
 Try locally with simulated OCI servers — no Oracle Cloud account needed:
 
 ```bash
+# With Docker:
 docker run --rm -p 9105:9105 -e HUB_BIND=0.0.0.0:9105 -e COOKIE_SECURE=0 \
   ghcr.io/whxxyu/oci-monitor-anything:latest --demo
+
+# Or without Docker (download oci-noc-hub from Releases, or run `make demo`):
+./oci-noc-hub --demo
 ```
 
-Open `http://127.0.0.1:9105` and sign in with `admin` / `demo` (or clone and run `make demo`).
+Open `http://127.0.0.1:9105` and sign in with `admin` / `demo`.
 
 ---
 
