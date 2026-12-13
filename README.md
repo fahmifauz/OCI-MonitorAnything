@@ -32,44 +32,60 @@
 
 ## Quick Start
 
-### 1. Single OCI Server (All-in-One)
+Choose how you want to run **OCI-MonitorAnything** on your OCI server:
 
-**Option A — Native Binary (Recommended for full `systemd` / `journalctl` / `fail2ban` host control):**
+| Method | Best For | What's Included |
+|---|---|---|
+| **Native (`install.sh`)** | Most OCI VMs *(Recommended)* | All metrics, OCI FinOps, Telegram + host service & log controls |
+| **Docker (`ghcr.io`)** | Docker / Portainer users | All metrics, OCI FinOps, Telegram — zero host setup |
+
+### Option 1 — Native (1-Line Install)
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
-  | sudo bash -s -- --mode all-in-one
+curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh | sudo bash
 ```
+
+When finished, the installer prints your **Dashboard URL** and **generated login credentials**.
 
 <details>
-<summary>HTTPS exposure options (Caddy Auto-HTTPS or existing Nginx)</summary>
+<summary>With a public domain (Caddy Auto-HTTPS or existing Nginx)</summary>
 
-**Automatic HTTPS via Caddy** (fresh OCI VM with TCP 80/443 open):
+**Automatic HTTPS via Caddy** (ports 80/443 open):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
-  | sudo bash -s -- --mode all-in-one --network caddy --domain monitor.example.com
+  | sudo bash -s -- --network caddy --domain monitor.example.com
 ```
 
-**Existing Nginx reverse proxy** ([nginx config example](deploy/nginx/oci-monitor-anything.conf.example)):
+**Behind existing Nginx** ([config example](deploy/nginx/oci-monitor-anything.conf.example)):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
-  | sudo bash -s -- --mode all-in-one --network proxy --domain monitor.example.com
+  | sudo bash -s -- --network proxy --domain monitor.example.com
 ```
 
 </details>
 
-**Option B — Pre-Built Docker Image (`linux/arm64` & `linux/amd64`, zero build):**
-```bash
-curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.yml
-# Set PANEL_PASSWORD and AGENT_TOKEN in .env (or inside docker-compose.yml), then:
-docker compose up -d
-```
+### Option 2 — Docker (Pre-Built Image)
 
-> Pulls `ghcr.io/whxxyu/oci-monitor-anything:latest` directly with both Hub and Agent included. All OCI FinOps (`$0.01` guard, Free Tier vs PAYG, 7d idle), host CPU/RAM/Disk/Network/TCP metrics, SSL monitoring, and Telegram Bot/Mini App work out of the box without `systemd`. *(If you also want host `systemd`/`journalctl`/`fail2ban` inspection, run the Hub in Docker and install the 9 MB native agent on the host.)*
+1. Download [docker-compose.yml](docker-compose.yml):
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.yml
+   ```
+2. Set `PANEL_PASSWORD` and `AGENT_TOKEN` inside `docker-compose.yml` (or a `.env` file), then start:
+   ```bash
+   docker compose up -d
+   ```
+3. Open `http://127.0.0.1:9105` (or your reverse proxy domain) and sign in with your password.
 
-### 2. Add More OCI Servers (Multi-Instance)
+> Pulls `ghcr.io/whxxyu/oci-monitor-anything:latest` (`linux/arm64` & `linux/amd64`) with both Hub and Agent included.
 
-Click **`+ Add Server`** inside the Web UI for a copy-pasteable command, or run on any secondary OCI server (outbound WSS only — no inbound firewall port required):
+### Add More OCI Servers (Optional)
 
+In the dashboard, click **`+ Add Server`** to copy your ready-to-run command — no inbound firewall port is needed on secondary servers.
+
+<details>
+<summary>Manual multi-server commands (Native & Docker)</summary>
+
+**Native:**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
   | sudo bash -s -- \
@@ -78,9 +94,7 @@ curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scr
     --token "<YOUR_AGENT_TOKEN>"
 ```
 
-<details>
-<summary>Or connect a secondary OCI server with Docker</summary>
-
+**Docker:**
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.agent.yml
 HUB_WS_URL="wss://monitor.example.com/api/agent/ws" \
@@ -90,11 +104,13 @@ docker compose -f docker-compose.agent.yml up -d
 
 </details>
 
-### 3. Try Locally in Demo Mode (No OCI Account Needed)
+### Just Want to Preview? (Demo Mode)
+
+Try locally with simulated OCI servers — no Oracle Cloud account needed:
 
 ```bash
 docker run --rm -p 9105:9105 -e HUB_BIND=0.0.0.0:9105 -e COOKIE_SECURE=0 \
-  ghcr.io/whxxyu/oci-monitor-anything:latest --demo --demo-nodes 2
+  ghcr.io/whxxyu/oci-monitor-anything:latest --demo
 ```
 
 Open `http://127.0.0.1:9105` and sign in with `admin` / `demo` (or clone and run `make demo`).
