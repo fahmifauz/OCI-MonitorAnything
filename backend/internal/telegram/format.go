@@ -835,11 +835,9 @@ func FormatFinOps(snap FleetSnapshot) string {
 	if curr == "" {
 		curr = "USD"
 	}
-	statusBadge := L("ZERO BILLED CHARGES", "NOL BIAYA TAGIHAN")
-	freeHeadline := fmt.Sprintf(L("$0/month (%d Tenancy)", "$0/bulan (%d Akun)"), len(snap.Nodes))
+	statusBadge := L("Zero Spend", "Nol Tagihan")
 	if s.CostMTDTotal > 0.009 {
-		statusBadge = L("CHECK BILLING IMMEDIATELY", "PERIKSA TAGIHAN SEGERA")
-		freeHeadline = L("Billed Charges Detected", "Tagihan Terdeteksi")
+		statusBadge = L("Check billing immediately", "Periksa tagihan segera")
 	}
 	guardActive := countBudgetGuards(snap.Nodes)
 	dailyStr := L("Off", "Nonaktif")
@@ -849,12 +847,23 @@ func FormatFinOps(snap FleetSnapshot) string {
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<h3>💰 %s</h3>`, L("OCI Billing & Always Free Protection", "Tagihan OCI & Proteksi Always Free")))
-	sb.WriteString(fmt.Sprintf(
-		`<blockquote>🛡️ <b>%s:</b> <b>%s</b><br/>💳 <b>%s:</b> <b>%s %.2f</b> · <mark>%s</mark><br/>🔔 <b>%s:</b> %s <code>%s</code> · %s <code>%d/%d %s</code></blockquote>`,
-		L("Always Free Status", "Status Always Free"), EscapeHTML(freeHeadline),
-		L("Month-to-Date (MTD)", "Tagihan Bulan Berjalan (MTD)"), EscapeHTML(curr), s.CostMTDTotal, EscapeHTML(statusBadge),
-		L("Auto Notifications", "Notifikasi Otomatis"), L("Daily", "Laporan Harian"), EscapeHTML(dailyStr),
-		L("Budget Guard", "Pengaman Biaya"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
+	freeStatus := L("$0/mo", "$0/bln")
+	freeDetail := fmt.Sprintf(L("%d Account(s) · Zero Spend", "%d Akun · Nol Tagihan"), len(snap.Nodes))
+	if s.CostMTDTotal > 0.009 {
+		freeStatus = L("Billed", "Berbayar")
+		freeDetail = statusBadge
+	}
+	sb.WriteString(`<table bordered striped compact>`)
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`,
+		L("Summary", "Ringkasan"), L("Status", "Status"), L("Detail", "Keterangan")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ Always Free</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
+		EscapeHTML(freeStatus), EscapeHTML(freeDetail)))
+	sb.WriteString(fmt.Sprintf(`<tr><td>💳 %s</td><td align="right"><b>%s %.2f</b></td><td>%s %d/%d %s</td></tr>`,
+		L("Spend (MTD)", "Tagihan MTD"), EscapeHTML(curr), s.CostMTDTotal,
+		L("Guard", "Pengaman"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🔔 %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
+		L("Daily Report", "Laporan Harian"), EscapeHTML(dailyStr), L("Auto Telegram", "Otomatis Telegram")))
+	sb.WriteString(`</table>`)
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Tenancy Billing & Quotas", "Tagihan & Kuota Always Free")))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">MTD</th><th align="right">A1</th><th align="right">Egress</th><th align="right">%s</th></tr>`,
@@ -940,27 +949,23 @@ func FormatFinOps(snap FleetSnapshot) string {
 			recip := "—"
 			if len(b.AlertRules) > 0 {
 				r := b.AlertRules[0]
-				tLbl := L("Actual", "Aktual")
-				if r.Type == "FORECAST" {
-					tLbl = L("Forecast", "Proyeksi")
-				}
 				if r.ThresholdType == "PERCENTAGE" {
-					ruleDesc = fmt.Sprintf("%s ≥ %.0f%%", tLbl, r.Threshold)
+					ruleDesc = fmt.Sprintf("≥ %.0f%%", r.Threshold)
 				} else {
-					ruleDesc = fmt.Sprintf("%s ≥ %s %.2f", tLbl, bCurr, r.Threshold)
+					ruleDesc = fmt.Sprintf("≥ %s %.2f", bCurr, r.Threshold)
 				}
 				if strings.TrimSpace(r.Recipients) != "" {
 					recip = r.Recipients
 				}
 			} else if b.Amount != nil {
-				ruleDesc = fmt.Sprintf("%s %s %.2f", L("Limit", "Batas"), bCurr, *b.Amount)
+				ruleDesc = fmt.Sprintf("≥ %s %.2f", bCurr, *b.Amount)
 				if b.AlertRuleCount > 0 {
 					recip = fmt.Sprintf("%d %s", b.AlertRuleCount, L("email rule(s)", "aturan email"))
 				}
 			}
 			sb.WriteString(fmt.Sprintf(
-				`<tr><td>✅ <b>%s</b></td><td><code>%s</code><br/>%s</td><td><code>%s</code></td></tr>`,
-				EscapeHTML(n.Meta.ID), EscapeHTML(b.Name), EscapeHTML(ruleDesc), EscapeHTML(recip)))
+				`<tr><td>✅ <b>%s</b></td><td align="right"><code>%s</code></td><td>%s</td></tr>`,
+				EscapeHTML(n.Meta.ID), EscapeHTML(ruleDesc), EscapeHTML(recip)))
 		}
 	}
 	sb.WriteString(`</table></details>`)
@@ -991,14 +996,18 @@ func FormatEndpoints(snap FleetSnapshot) string {
 		sb.WriteString(richTimeFooter())
 		return sb.String()
 	}
-	sslLine := ""
+	sslDetail := L("No TLS cert", "Tanpa sertifikat TLS")
 	if minSSL >= 0 {
-		sslLine = fmt.Sprintf(" · SSL Min: <b>%d %s</b>", minSSL, L("days", "hari"))
+		sslDetail = fmt.Sprintf("SSL min %d %s", minSSL, L("days", "hari"))
 	}
-	sb.WriteString(fmt.Sprintf(
-		`<blockquote>✅ <b>%s:</b> <code>%d/%d</code> · %s: <code>%.2f%%</code><br/>⚡ <b>%s:</b> <code>%.0f ms</code>%s</blockquote>`,
-		L("Healthy", "Normal"), s.ProbesHealthy, s.ProbesTotal, L("24h Uptime", "Aktif 24 Jam"), avgUp,
-		L("Avg TTFB", "Rata-Rata TTFB"), avgTTFB, sslLine))
+	sb.WriteString(`<table bordered striped compact>`)
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`,
+		L("Summary", "Ringkasan"), L("Value", "Nilai"), L("Detail", "Keterangan")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>✅ %s</td><td align="right"><b>%d/%d</b></td><td>%s %.2f%%</td></tr>`,
+		L("Healthy", "Normal"), s.ProbesHealthy, s.ProbesTotal, L("24h Uptime", "Aktif 24j"), avgUp))
+	sb.WriteString(fmt.Sprintf(`<tr><td>⚡ %s</td><td align="right"><b>%.0f ms</b></td><td>%s</td></tr>`,
+		L("Avg TTFB", "Rerata TTFB"), avgTTFB, EscapeHTML(sslDetail)))
+	sb.WriteString(`</table>`)
 
 	sb.WriteString(buildProbesRichTable(snap.Probes))
 	sb.WriteString(richTimeFooter())
@@ -1056,14 +1065,16 @@ func FormatNetwork(snap FleetSnapshot) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<h3>🔗 %s</h3>`, L("Network & Connectivity", "Jaringan & Latensi Koneksi")))
 
-	sb.WriteString(`<blockquote>`)
+	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Latency & Reachability", "Latensi & Keterjangkauan")))
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`,
+		L("Target", "Koneksi"), L("Latency", "Latensi"), L("Detail", "Keterangan")))
 	if len(ic.Peers) > 0 {
-		hCity := shortCity(ic.HubRegion)
+		hCity := shortCityCompact(ic.HubRegion)
 		if hCity == "" {
 			hCity = "Hub"
 		}
 		for _, peer := range ic.Peers {
-			pCity := shortCity(peer.Region)
+			pCity := shortCityCompact(peer.Region)
 			if pCity == "" {
 				pCity = peer.NodeID
 			}
@@ -1082,21 +1093,23 @@ func FormatNetwork(snap FleetSnapshot) string {
 				if len(peer.HistoryMs) > 0 {
 					avg = sum / float64(len(peer.HistoryMs))
 				}
-				sb.WriteString(fmt.Sprintf(`⚡ <b>%s ⇄ %s:</b> <b>%.1f ms</b> (min %.1f · %s %.1f · %s %.1f)<br/>`,
-					EscapeHTML(hCity), EscapeHTML(pCity), peer.RTTMs, mn, L("avg", "rerata"), avg, L("peak", "puncak"), mx))
+				sb.WriteString(fmt.Sprintf(`<tr><td>⚡ %s ⇄ %s</td><td align="right"><b>%.1f ms</b></td><td>min %.1f · %s %.1f · %s %.1f</td></tr>`,
+					EscapeHTML(hCity), EscapeHTML(pCity), peer.RTTMs, mn, L("avg", "avg"), avg, L("max", "max"), mx))
 				if len(peer.HistoryMs) >= 2 {
-					sb.WriteString(fmt.Sprintf(`📈 <b>%s:</b> <code>%s</code><br/>`, L("RTT Trend", "Tren RTT"), sparkline(peer.HistoryMs)))
+					sb.WriteString(fmt.Sprintf(`<tr><td>📈 %s</td><td colspan="2"><code>%s</code></td></tr>`, L("RTT Trend", "Tren RTT"), sparkline(peer.HistoryMs)))
 				}
 			} else {
-				sb.WriteString(fmt.Sprintf(`⚡ <b>%s ⇄ %s:</b> <i>%s</i><br/>`, EscapeHTML(hCity), EscapeHTML(pCity), L("measuring...", "mengukur...")))
+				sb.WriteString(fmt.Sprintf(`<tr><td>⚡ %s ⇄ %s</td><td align="right"><i>%s</i></td><td>—</td></tr>`, EscapeHTML(hCity), EscapeHTML(pCity), L("measuring...", "mengukur...")))
 			}
 		}
 	}
-	ociLbl := "OCI API"
+	ociRegion := L("Control Plane", "API Regional")
 	if ic.OCIAPIRegion != "" {
-		ociLbl = "OCI API (" + shortCity(ic.OCIAPIRegion) + ")"
+		ociRegion = shortCity(ic.OCIAPIRegion)
 	}
-	sb.WriteString(fmt.Sprintf(`☁️ <b>Cloudflare 1.1.1.1:</b> <code>%.1f ms</code> · <b>%s:</b> <code>%.1f ms</code></blockquote>`, ic.CloudflareMs, EscapeHTML(ociLbl), ic.OCIAPIMs))
+	sb.WriteString(fmt.Sprintf(`<tr><td>☁️ Cloudflare</td><td align="right"><b>%.1f ms</b></td><td>1.1.1.1 TCP</td></tr>`, ic.CloudflareMs))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🏛️ OCI API</td><td align="right"><b>%.1f ms</b></td><td>%s</td></tr>`, ic.OCIAPIMs, EscapeHTML(ociRegion)))
+	sb.WriteString(`</table>`)
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("VNIC Traffic & TCP Sockets", "Lalu Lintas VNIC & Koneksi TCP")))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">%s</th></tr>`,
@@ -1162,9 +1175,11 @@ func FormatServices(snap FleetSnapshot) string {
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<h3>⚙️ %s</h3>`, L("Systemd Services", "Layanan Systemd Armada")))
-	sb.WriteString(fmt.Sprintf(
-		`<blockquote>✅ <b>%s:</b> <code>%d/%d</code> · 🧠 <b>%s:</b> <code>%s</code></blockquote>`,
-		L("Active Units", "Layanan Aktif"), totalUp, totalAll, L("Total Memory", "Total Memori Layanan"), fmtBytesShort(totalRAM)))
+	sb.WriteString(`<table bordered striped compact>`)
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th></tr>`, L("Summary", "Ringkasan"), L("Value", "Nilai")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>✅ %s</td><td align="right"><b>%d/%d</b></td></tr>`, L("Active Units", "Layanan Aktif"), totalUp, totalAll))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🧠 %s</td><td align="right"><b>%s</b></td></tr>`, L("Total Memory", "Total Memori"), fmtBytesShort(totalRAM)))
+	sb.WriteString(`</table>`)
 
 	for idx, n := range snap.Nodes {
 		if n.Live == nil {
@@ -1444,10 +1459,14 @@ func FormatStorage(snap FleetSnapshot, dirsByNode map[string][]protocol.DiskDirE
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf(`<h3>💾 %s</h3>`, L("Storage & Boot Volumes", "Penyimpanan & Volume Boot")))
-	sb.WriteString(fmt.Sprintf(
-		`<blockquote>💿 <b>%s:</b> <b>%s / %s</b> (<code>%.1f%%</code>) · %s <b>%s</b><br/>⚡ <b>%s:</b> <code>%s</code></blockquote>`,
-		L("Total Storage", "Penyimpanan Armada"), fmtBytesShort(fleetUsed), fmtBytesShort(fleetTotal), fleetPct, L("Free", "Tersedia"), fmtBytesShort(fleetFree),
-		L("Combined Disk I/O", "Total Disk I/O"), fmtDiskRateShort(fleetIO)))
+	sb.WriteString(`<table bordered striped compact>`)
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`,
+		L("Summary", "Ringkasan"), L("Used", "Terpakai"), L("Detail", "Keterangan")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>💿 %s</td><td align="right"><b>%s / %s</b></td><td>%.1f%% · %s %s</td></tr>`,
+		L("Total Storage", "Kapasitas Total"), fmtBytesShort(fleetUsed), fmtBytesShort(fleetTotal), fleetPct, L("Free", "Sisa"), fmtBytesShort(fleetFree)))
+	sb.WriteString(fmt.Sprintf(`<tr><td>⚡ %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
+		L("Disk I/O", "Total Disk I/O"), fmtDiskRateShort(fleetIO), L("Fleet combined", "Gabungan armada")))
+	sb.WriteString(`</table>`)
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Boot Volume Capacity", "Kapasitas Volume Boot")))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">Disk I/O</th><th align="right">Swap</th></tr>`,
@@ -1518,7 +1537,11 @@ func FormatDailyReport(snap FleetSnapshot, usageByNode map[string]DailyNodeUsage
 	var totalYesterday float64
 	allIdleSafe := true
 	guardActive := 0
-	var guardEmails []string
+	type guardRow struct {
+		node  string
+		email string
+	}
+	var guardRows []guardRow
 	yesterdayDate := ""
 
 	for _, n := range snap.Nodes {
@@ -1537,7 +1560,7 @@ func FormatDailyReport(snap FleetSnapshot, usageByNode map[string]DailyNodeUsage
 				if (b.State == "" || b.State == "ACTIVE") && (len(b.AlertRules) > 0 || b.AlertRuleCount > 0) {
 					guardActive++
 					if len(b.AlertRules) > 0 && strings.TrimSpace(b.AlertRules[0].Recipients) != "" {
-						guardEmails = append(guardEmails, fmt.Sprintf("• <code>%s</code> → <code>%s</code>", EscapeHTML(n.Meta.ID), EscapeHTML(b.AlertRules[0].Recipients)))
+						guardRows = append(guardRows, guardRow{node: n.Meta.ID, email: strings.TrimSpace(b.AlertRules[0].Recipients)})
 					}
 					break
 				}
@@ -1657,11 +1680,17 @@ func FormatDailyReport(snap FleetSnapshot, usageByNode map[string]DailyNodeUsage
 	}
 	sb.WriteString(`</table></details>`)
 
-	guardLine := fmt.Sprintf("<code>%d/%d %s</code>", guardActive, len(snap.Nodes), L("Active", "Aktif"))
-	if len(guardEmails) > 0 {
-		guardLine += "<br/>" + strings.Join(guardEmails, "<br/>")
+	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>🛡️ %s (≥ $0.01) · %d/%d %s</caption>`,
+		L("OCI Budget Guard", "Pengaman Biaya OCI"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
+	if len(guardRows) > 0 {
+		sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th>%s</th></tr>`, L("Node", "Server"), L("Alert Email", "Email Notifikasi")))
+		for _, g := range guardRows {
+			sb.WriteString(fmt.Sprintf(`<tr><td>✅ <b>%s</b></td><td>%s</td></tr>`, EscapeHTML(g.node), EscapeHTML(g.email)))
+		}
+	} else {
+		sb.WriteString(fmt.Sprintf(`<tr><td>%s</td></tr>`, L("No email budget alerts configured yet", "Belum ada pengaman biaya email terpasang")))
 	}
-	sb.WriteString(fmt.Sprintf(`<blockquote>🛡️ <b>%s (≥ $0.01):</b> %s</blockquote>`, L("OCI Budget Guard", "Pengaman Biaya OCI"), guardLine))
+	sb.WriteString(`</table>`)
 
 	sb.WriteString(richTimeFooter())
 	return sb.String()
