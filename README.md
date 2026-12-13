@@ -123,25 +123,47 @@ Open `http://127.0.0.1:9105` and sign in with `admin` / `demo`.
 
 ## OCI IAM Setup (2 Minutes, Zero API Keys)
 
-Create one Dynamic Group (`oci-monitor-anything-nodes`) and one Root Compartment Policy (`oci-monitor-anything-policy`) in OCI Console:
+This lets your OCI server read Always Free billing, quotas, idle metrics, and manage the `$0.01` email budget guard directly — **no API keys or `.pem` files needed**.
 
-```text
-Allow dynamic-group oci-monitor-anything-nodes to read usage-reports in tenancy
-Allow dynamic-group oci-monitor-anything-nodes to manage usage-budgets in tenancy
-Allow dynamic-group oci-monitor-anything-nodes to read metrics in tenancy
-Allow dynamic-group oci-monitor-anything-nodes to read instance-family in tenancy
-Allow dynamic-group oci-monitor-anything-nodes to read volume-family in tenancy
-Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy
-Allow dynamic-group oci-monitor-anything-nodes to read limits in tenancy
-```
+> **Easiest way:** Install first, open the **FinOps** tab in the Web UI, and click **🔑 IAM** — it auto-fills your server's exact `instance.id` with 1-click Copy buttons for every field below.
 
-Verify all 8 OCI checks immediately from your server:
+### Step 1 — Create a Dynamic Group
+
+1. Open **OCI Console** → **Identity & Security** → **Domains** → **Default** → **Dynamic Groups** → **Create Dynamic Group**.
+2. **Name:** `oci-monitor-anything-nodes`
+3. **Matching Rule** (paste your instance OCID from Web UI **FinOps → IAM**, or from your server via `curl -H "Authorization: Bearer Oracle" http://169.254.169.254/opc/v2/instance/id`):
+   ```text
+   ANY {instance.id = 'ocid1.instance.oc1.<region>.<your-instance-id>'}
+   ```
+
+### Step 2 — Create a Policy (Root Compartment)
+
+1. Go to **Identity & Security** → **Policies** → make sure your **Root Compartment** is selected → **Create Policy**.
+2. **Name:** `oci-monitor-anything-policy`
+3. Toggle **Show manual editor** and paste these 7 lines:
+   ```text
+   Allow dynamic-group oci-monitor-anything-nodes to read usage-reports in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to manage usage-budgets in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to read metrics in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to read instance-family in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to read volume-family in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to read limits in tenancy
+   ```
+
+### Step 3 — Verify
+
+Wait ~30 seconds for OCI IAM to propagate, then run:
 
 ```bash
+# Native install:
 oci-noc-agent --check-oci
+
+# Docker install:
+docker exec oci-monitor-anything-agent oci-noc-agent --check-oci
 ```
 
-> The **FinOps** tab in the Web UI auto-fills your instance's exact `instance.id` via IMDSv2 with 1-click Copy buttons. See **[docs/oci-iam-setup.md](docs/oci-iam-setup.md)** for full instructions and a strict read-only option.
+All **8 checks** should print `[PASS]`. See **[docs/oci-iam-setup.md](docs/oci-iam-setup.md)** for what each statement does, multi-instance rules, and a strict read-only option.
 
 ---
 

@@ -78,7 +78,11 @@ If you prefer not to grant budget write access, replace `manage usage-budgets` w
 Run on your OCI server right after saving the policy (OCI IAM propagation typically takes 10–30 seconds):
 
 ```bash
+# Native install:
 oci-noc-agent --check-oci
+
+# Docker install:
+docker exec oci-monitor-anything-agent oci-noc-agent --check-oci
 ```
 
 Expected output (all 8 checks `[PASS]`):
