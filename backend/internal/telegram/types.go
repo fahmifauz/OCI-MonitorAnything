@@ -225,5 +225,6 @@ type Backend interface {
 	NginxReload(ctx context.Context, nodeID, actor string) (string, error)
 	JournalVacuum(ctx context.Context, nodeID, actor string) (string, error)
 	SetLanguage(lang, actor string) string
+	SetDailySchedule(hour int, enabled bool, actor string)
 	LogAudit(actor, ip, action, target, result, detail string)
 }

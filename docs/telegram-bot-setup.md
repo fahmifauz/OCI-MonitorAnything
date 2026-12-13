@@ -68,6 +68,6 @@ When you open your dashboard from the bot's **Mini App** button (requires HTTPS 
 | `/network` | Inter-region RTT mesh, Cloudflare/OCI API reachability, and VNIC throughput |
 | `/services` | Monitored systemd unit states across all servers |
 | `/security` | Active alerts, SSH sessions, 24h failed SSH attempts, and Fail2ban bans |
-| `/runbooks` / `/ops` | Remote `nginx -t && reload`, journal vacuum, OCI sync, SSL sweep & live EN/ID switcher |
-| `/lang [en\|id]` | Switch bot, alerts, daily report, PNG charts & `/` command menu between English and Indonesian |
+| `/ops` / `/controls` | Server controls: `nginx -t && reload`, journal vacuum, OCI sync, and SSL sweep |
+| `/settings` / `/lang [en\|id]` | Bot settings: live EN/ID switcher & daily report on/off + hour schedule |
 | `/digest [1h\|6h\|24h]` | Send the `1200×760` PNG telemetry chart + fleet matrix |

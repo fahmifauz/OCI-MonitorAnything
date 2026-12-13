@@ -1463,6 +1463,23 @@ func (h *Hub) SetLanguage(lang, actor string) string {
 	return norm
 }
 
+func (h *Hub) SetDailySchedule(hour int, enabled bool, actor string) {
+	if hour >= 0 && hour <= 23 {
+		_ = h.store.SetSetting("daily_digest_hour", strconv.Itoa(hour))
+	}
+	if enabled {
+		_ = h.store.SetSetting("daily_digest_enabled", "1")
+	} else {
+		_ = h.store.SetSetting("daily_digest_enabled", "0")
+	}
+	if h.tgBot != nil {
+		h.tgBot.UpdateSchedule(hour, enabled)
+	} else {
+		telegram.SetDailySchedule(hour, enabled)
+	}
+	_ = h.store.InsertAudit(actor, "bot-api", "settings.daily_digest", "telegram", "ok", fmt.Sprintf("hour=%02d enabled=%v", hour, enabled))
+}
+
 func (h *Hub) LogAudit(actor, ip, action, target, result, detail string) {
 	_ = h.store.InsertAudit(actor, ip, action, target, result, detail)
 }

@@ -95,8 +95,8 @@ func (b *Bot) registerCommands(ctx context.Context) {
 		{Command: "network", Description: L("Interconnect RTT, VNIC throughput & open ports", "Lihat latensi koneksi, VNIC, dan port terbuka")},
 		{Command: "services", Description: L("Systemd services status across all nodes", "Lihat status layanan Systemd pada seluruh server")},
 		{Command: "security", Description: L("Alerts, SSH, Fail2ban & operator audit log", "Lihat peringatan aktif, keamanan SSH, Fail2ban, dan riwayat audit")},
-		{Command: "ops", Description: L("Quick maintenance actions (OCI sync, Nginx, logs)", "Jalankan aksi cepat dan perawatan server (OCI, Nginx, Log)")},
-		{Command: "lang", Description: L("Switch bot language (English / Indonesian)", "Ganti bahasa bot (Indonesia / Inggris)")},
+		{Command: "ops", Description: L("Server controls & quick actions (OCI, Nginx, logs)", "Kontrol server & aksi cepat (OCI, Nginx, log)")},
+		{Command: "settings", Description: L("Bot settings (EN/ID language & daily report schedule)", "Pengaturan bot (bahasa EN/ID & jadwal laporan harian)")},
 	}
 	if err := b.client.SetMyCommands(ctx, cmds); err != nil {
 		log.Printf("[tg-bot] setMyCommands warning: %v", err)
@@ -478,9 +478,12 @@ func (b *Bot) handleCommand(ctx context.Context, msg *Message) {
 	case "/security", "/alerts", "/audit":
 		_ = b.sendRichSafe(ctx, chatStr, FormatSecurity(b.fastSnapshot()), MainMenuKeyboard("security"))
 
-	case "/ops", "/runbooks":
+	case "/ops", "/controls", "/runbooks":
 		snap := b.fastSnapshot()
 		_ = b.sendRichSafe(ctx, chatStr, FormatRunbooks(snap, ""), RunbooksKeyboard(snap.Nodes))
+
+	case "/settings", "/pengaturan":
+		_ = b.sendRichSafe(ctx, chatStr, FormatSettings(b.fastSnapshot()), SettingsKeyboard())
 
 	case "/lang", "/language", "/bahasa":
 		switch arg {
@@ -491,7 +494,7 @@ func (b *Bot) handleCommand(ctx context.Context, msg *Message) {
 			b.SwitchLanguage("id", actor)
 			_ = b.sendRichSafe(ctx, chatStr, FormatOverview(b.fastSnapshot()), MainMenuKeyboard("overview"))
 		default:
-			_ = b.sendRichSafe(ctx, chatStr, FormatLanguagePicker(), LanguageKeyboard())
+			_ = b.sendRichSafe(ctx, chatStr, FormatSettings(b.fastSnapshot()), SettingsKeyboard())
 		}
 
 	default:
@@ -533,16 +536,46 @@ func (b *Bot) handleCallback(ctx context.Context, cb *CallbackQuery) {
 		ackAsync("")
 		_ = b.sendRichSafe(ctx, chatStr, FormatFinOps(b.fastSnapshot()), FinOpsKeyboard())
 
+	case data == "deck:settings":
+		ackAsync("")
+		_ = b.sendRichSafe(ctx, chatStr, FormatSettings(b.fastSnapshot()), SettingsKeyboard())
+
 	case data == "op:daily_report":
 		ackAsync(L("Sending daily report...", "Mengirim laporan harian..."))
 		if err := b.SendDailyBriefing(ctx, false); err != nil {
 			_, _ = b.client.SendMessage(ctx, chatStr, fmt.Sprintf("❌ %s: <code>%s</code>", L("Failed to send daily report", "Gagal mengirim laporan harian"), EscapeHTML(err.Error())), nil, false)
 		}
 
+	case data == "set:daily_toggle":
+		hr, en := b.Schedule()
+		newEn := !en
+		b.backend.SetDailySchedule(hr, newEn, actor)
+		if newEn {
+			ackAsync(fmt.Sprintf(L("🔔 Daily report enabled (%02d:00)", "🔔 Laporan harian aktif (%02d:00)"), hr))
+		} else {
+			ackAsync(L("🔕 Daily report disabled", "🔕 Laporan harian dinonaktifkan"))
+		}
+		b.editRichSafe(ctx, chatStr, msgID, FormatSettings(b.fastSnapshot()), SettingsKeyboard())
+
+	case strings.HasPrefix(data, "set:hour:"):
+		hr, err := strconv.Atoi(strings.TrimPrefix(data, "set:hour:"))
+		if err != nil || hr < 0 || hr > 23 {
+			ackAsync(L("Invalid hour", "Jam tidak valid"))
+			return
+		}
+		curHr, curEn := b.Schedule()
+		if curEn && curHr == hr {
+			ackAsync(fmt.Sprintf(L("Already scheduled at %02d:00", "Sudah dijadwalkan pukul %02d:00"), hr))
+			return
+		}
+		b.backend.SetDailySchedule(hr, true, actor)
+		ackAsync(fmt.Sprintf(L("🕒 Daily report set to %02d:00 ✓", "🕒 Jadwal laporan harian diubah ke %02d:00 ✓"), hr))
+		b.editRichSafe(ctx, chatStr, msgID, FormatSettings(b.fastSnapshot()), SettingsKeyboard())
+
 	case strings.HasPrefix(data, "lang:"):
 		parts := strings.Split(strings.TrimPrefix(data, "lang:"), ":")
 		target := parts[0]
-		origin := "picker"
+		origin := "settings"
 		if len(parts) >= 2 && parts[1] != "" {
 			origin = parts[1]
 		}
@@ -571,7 +604,7 @@ func (b *Bot) handleCallback(ctx context.Context, cb *CallbackQuery) {
 		case "overview":
 			b.editRichSafe(ctx, chatStr, msgID, FormatOverview(b.fastSnapshot()), MainMenuKeyboard("overview"))
 		default:
-			b.editRichSafe(ctx, chatStr, msgID, FormatLanguagePicker(), LanguageKeyboard())
+			b.editRichSafe(ctx, chatStr, msgID, FormatSettings(b.fastSnapshot()), SettingsKeyboard())
 		}
 
 	case strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "r:"):
@@ -608,6 +641,8 @@ func (b *Bot) handleCallback(ctx context.Context, cb *CallbackQuery) {
 			html, kb = FormatSecurity(snap), MainMenuKeyboard("security")
 		case "ops":
 			html, kb = FormatRunbooks(snap, ""), RunbooksKeyboard(snap.Nodes)
+		case "settings":
+			html, kb = FormatSettings(snap), SettingsKeyboard()
 		default:
 			html, kb = FormatOverview(snap), MainMenuKeyboard("overview")
 		}

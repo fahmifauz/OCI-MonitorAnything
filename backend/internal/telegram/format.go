@@ -232,7 +232,7 @@ func MainMenuKeyboard(active string) *InlineKeyboardMarkup {
 		InlineKeyboard: [][]InlineKeyboardButton{
 			{btn("overview", "Overview", "Ringkasan"), btn("compute", "Compute", "Komputasi"), btn("storage", "Storage", "Penyimpanan")},
 			{btn("finops", "FinOps", "Tagihan"), btn("ssl", "Endpoints", "Endpoint"), btn("network", "Network", "Jaringan")},
-			{btn("services", "Services", "Layanan"), btn("security", "Security", "Keamanan"), btn("ops", "Runbooks", "Perawatan")},
+			{btn("services", "Services", "Layanan"), btn("security", "Security", "Keamanan"), btn("ops", "Controls", "Kontrol")},
 			row4,
 		},
 	}
@@ -248,7 +248,7 @@ func DigestKeyboard(activeRange string) *InlineKeyboardMarkup {
 	}
 	row2 := []InlineKeyboardButton{
 		{Text: L("📋 Overview", "📋 Panel Utama"), CallbackData: "deck:new"},
-		{Text: L("🛠 Runbooks", "🛠 Perawatan"), CallbackData: "deck:ops"},
+		{Text: L("🎛 Controls", "🎛 Kontrol"), CallbackData: "deck:ops"},
 	}
 	if ma := miniAppButton("📱 Mini App", true); ma != nil {
 		row2 = append(row2, *ma)
@@ -360,39 +360,57 @@ func RunbooksKeyboard(nodes []NodeState) *InlineKeyboardMarkup {
 		}
 	}
 
-	enBtn := InlineKeyboardButton{Text: "🇬🇧 English", CallbackData: "lang:en:ops"}
-	idBtn := InlineKeyboardButton{Text: "🇮🇩 Indonesia", CallbackData: "lang:id:ops"}
-	if IsID() {
-		idBtn.Style = "primary"
-	} else {
-		enBtn.Style = "primary"
+	rows = append(rows, []InlineKeyboardButton{
+		{Text: L("◀️ Overview", "◀️ Ringkasan"), CallbackData: "v:overview"},
+		{Text: L("⚙️ Settings", "⚙️ Pengaturan"), CallbackData: "v:settings"},
+	})
+	if ma := miniAppButton(L("📱 Open Mini App", "📱 Buka Mini App"), true); ma != nil {
+		rows = append(rows, []InlineKeyboardButton{*ma})
 	}
-	rows = append(rows, []InlineKeyboardButton{enBtn, idBtn})
-
-	lastRow := []InlineKeyboardButton{{Text: L("◀️ Overview", "◀️ Ringkasan"), CallbackData: "v:overview"}}
-	if ma := miniAppButton("📱 Mini App", false); ma != nil {
-		lastRow = append(lastRow, *ma)
-	}
-	rows = append(rows, lastRow)
 	return &InlineKeyboardMarkup{InlineKeyboard: rows}
 }
 
-func LanguageKeyboard() *InlineKeyboardMarkup {
-	enBtn := InlineKeyboardButton{Text: "🇬🇧 English", CallbackData: "lang:en:picker"}
-	idBtn := InlineKeyboardButton{Text: "🇮🇩 Bahasa Indonesia", CallbackData: "lang:id:picker"}
-	if IsID() {
+func SettingsKeyboard() *InlineKeyboardMarkup {
+	c := GetConfig()
+	enBtn := InlineKeyboardButton{Text: "🇬🇧 English", CallbackData: "lang:en:settings"}
+	idBtn := InlineKeyboardButton{Text: "🇮🇩 Indonesia", CallbackData: "lang:id:settings"}
+	if c.Lang == "id" {
 		idBtn.Style = "primary"
 	} else {
 		enBtn.Style = "primary"
 	}
-	row2 := []InlineKeyboardButton{{Text: L("◀️ Overview", "◀️ Ringkasan"), CallbackData: "v:overview"}}
-	if ma := miniAppButton("📱 Mini App", true); ma != nil {
-		row2 = append(row2, *ma)
+
+	dailyBtn := InlineKeyboardButton{
+		Text:         L("🔕 Daily Report: Off", "🔕 Laporan Harian: Nonaktif"),
+		CallbackData: "set:daily_toggle",
 	}
+	if c.DailyEnabled {
+		dailyBtn.Text = L("🔔 Daily Report: Active", "🔔 Laporan Harian: Aktif")
+		dailyBtn.Style = "success"
+	}
+
+	hourSlots := []int{7, 8, 9, 21}
+	hourRow := make([]InlineKeyboardButton, 0, len(hourSlots))
+	for _, h := range hourSlots {
+		b := InlineKeyboardButton{
+			Text:         fmt.Sprintf("%02d:00", h),
+			CallbackData: fmt.Sprintf("set:hour:%d", h),
+		}
+		if c.DailyEnabled && c.DailyHour == h {
+			b.Style = "primary"
+		}
+		hourRow = append(hourRow, b)
+	}
+
 	return &InlineKeyboardMarkup{
 		InlineKeyboard: [][]InlineKeyboardButton{
 			{enBtn, idBtn},
-			row2,
+			{dailyBtn},
+			hourRow,
+			{
+				{Text: L("◀️ Controls", "◀️ Kontrol"), CallbackData: "v:ops"},
+				{Text: L("📋 Overview", "📋 Panel Utama"), CallbackData: "v:overview"},
+			},
 		},
 	}
 }
@@ -1262,7 +1280,7 @@ func FormatSecurity(snap FleetSnapshot) string {
 
 func FormatRunbooks(snap FleetSnapshot, lastOutput string) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<h3>🛠 %s</h3>`, L("Quick Actions & Maintenance", "Aksi Cepat & Perawatan Server")))
+	sb.WriteString(fmt.Sprintf(`<h3>🎛 %s</h3>`, L("Server Controls & Quick Actions", "Kontrol & Aksi Cepat Server")))
 	sb.WriteString(fmt.Sprintf(`<p>%s</p>`, L(
 		"Select an action below to run directly. All executions are recorded automatically in the audit log.",
 		"Pilih tombol di bawah untuk menjalankan tugas secara langsung. Seluruh riwayat eksekusi tercatat otomatis pada log audit.")))
@@ -1274,7 +1292,6 @@ func FormatRunbooks(snap FleetSnapshot, lastOutput string) string {
 	sb.WriteString(fmt.Sprintf(`<tr><td><b>🌐 %s</b></td><td>%s</td></tr>`, L("Check SSL", "Uji Web & SSL"), L("Probe all HTTPS endpoints and TLS expiry immediately", "Menguji seluruh endpoint HTTPS dan masa berlaku SSL")))
 	sb.WriteString(fmt.Sprintf(`<tr><td><b>🔁 %s</b></td><td>%s</td></tr>`, L("Reload Nginx", "Muat Ulang Nginx"), L("Validate Nginx config and reload without downtime", "Memeriksa konfigurasi dan memuat ulang Nginx tanpa jeda layanan")))
 	sb.WriteString(fmt.Sprintf(`<tr><td><b>🧹 %s</b></td><td>%s</td></tr>`, L("Clean Logs", "Bersihkan Log"), L("Vacuum systemd journal logs to 200 MB to keep disk clean", "Memangkas log sistem melebihi 200 MB agar kapasitas disk tetap lega")))
-	sb.WriteString(fmt.Sprintf(`<tr><td><b>🌐 %s</b></td><td>%s</td></tr>`, L("Language (EN/ID)", "Bahasa (EN/ID)"), L("Switch bot, alerts, daily report & PNG charts live", "Ganti bahasa bot, peringatan, laporan harian & grafik PNG langsung")))
 	sb.WriteString(`</table>`)
 
 	if lastOutput != "" {
@@ -1284,20 +1301,40 @@ func FormatRunbooks(snap FleetSnapshot, lastOutput string) string {
 	return sb.String()
 }
 
-func FormatLanguagePicker() string {
-	active := "🇬🇧 English"
-	if IsID() {
-		active = "🇮🇩 Bahasa Indonesia"
+func FormatSettings(snap FleetSnapshot) string {
+	c := GetConfig()
+	langLabel := "🇬🇧 English"
+	if c.Lang == "id" {
+		langLabel = "🇮🇩 Bahasa Indonesia"
 	}
+	zone, _ := NowLocal().Zone()
+	if zone == "" {
+		zone = "UTC"
+	}
+	dailyLabel := L("⏸ Disabled", "⏸ Nonaktif")
+	if c.DailyEnabled {
+		dailyLabel = fmt.Sprintf(L("✅ Active · %02d:00 %s", "✅ Aktif · %02d:00 %s"), c.DailyHour, zone)
+	}
+	guardActive := countBudgetGuards(snap.Nodes)
+	guardLabel := fmt.Sprintf(L("%d/%d Active (≥ $0.01)", "%d/%d Aktif (≥ $0.01)"), guardActive, len(snap.Nodes))
+	if len(snap.Nodes) == 0 {
+		guardLabel = "—"
+	}
+
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf(`<h3>🌐 %s</h3>`, L("Bot Language Settings", "Pengaturan Bahasa Bot")))
-	sb.WriteString(fmt.Sprintf(
-		`<blockquote><b>%s:</b> <mark>%s</mark><br/>%s</blockquote>`,
-		L("Active Language", "Bahasa Aktif"),
-		active,
-		L("Choose a language below. Changes apply immediately to all bot menus, alerts, daily reports, PNG charts, and slash commands.",
-			"Pilih bahasa di bawah ini. Perubahan langsung berlaku untuk seluruh menu bot, peringatan, laporan harian, grafik PNG, dan daftar perintah."),
-	))
+	sb.WriteString(fmt.Sprintf(`<h3>⚙️ %s</h3>`, L("Bot Settings & Preferences", "Pengaturan Bot & Notifikasi")))
+	sb.WriteString(fmt.Sprintf(`<p>%s</p>`, L(
+		"Changes apply immediately to all bot views, alerts, daily reports, PNG charts, and Telegram slash commands.",
+		"Perubahan langsung berlaku untuk seluruh tampilan bot, peringatan, laporan harian, grafik PNG, dan daftar perintah.")))
+
+	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Active Configuration", "Konfigurasi Aktif")))
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th></tr>`, L("Setting", "Pengaturan"), L("Value", "Status")))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🌐 %s</td><td align="right"><b>%s</b></td></tr>`, L("Language", "Bahasa"), langLabel))
+	sb.WriteString(fmt.Sprintf(`<tr><td>☀️ %s</td><td align="right"><b>%s</b></td></tr>`, L("Daily Report", "Laporan Harian"), EscapeHTML(dailyLabel)))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🕒 %s</td><td align="right"><code>%s</code></td></tr>`, L("Timezone", "Zona Waktu"), EscapeHTML(c.Location.String())))
+	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ %s</td><td align="right"><code>%s</code></td></tr>`, L("OCI Cost Guard", "Pengaman Biaya OCI"), EscapeHTML(guardLabel)))
+	sb.WriteString(`</table>`)
+
 	sb.WriteString(richTimeFooter())
 	return sb.String()
 }

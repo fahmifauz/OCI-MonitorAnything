@@ -219,7 +219,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
           <Server className="h-3.5 w-3.5 text-violet-400" />
-          {L('Per-Server Maintenance', 'Perawatan Per Server')}
+          {L('Per-Server Controls', 'Kontrol Per Server')}
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -325,7 +325,7 @@ export const RunbooksView: React.FC<RunbooksViewProps> = ({
             <div className="text-slate-500">
               ${' '}
               {L(
-                'Ready to execute runbooks. Output streams here and is logged to the Audit Trail.',
+                'Ready to execute controls. Output streams here and is logged to the Audit Trail.',
                 'Siap menjalankan perintah. Hasil eksekusi akan ditampilkan di sini dan otomatis dicatat pada Riwayat Audit.'
               )}
             </div>

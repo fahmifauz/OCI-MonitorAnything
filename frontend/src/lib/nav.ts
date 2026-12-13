@@ -124,11 +124,11 @@ export function getNavGroups(lang: Lang): NavGroupDef[] {
           id: 'runbooks',
           group: 'operations',
           groupLabel: L('Operations', 'Operasional'),
-          label: L('Actions & Maintenance', 'Aksi & Perawatan'),
-          shortLabel: L('Actions', 'Perawatan'),
+          label: L('Server Controls', 'Kontrol Server'),
+          shortLabel: L('Controls', 'Kontrol'),
           subtitle: L(
-            'One-click server maintenance, live execution console, and core daemon status',
-            'Eksekusi perawatan server satu klik, konsol hasil, dan status daemon utama'
+            'One-click server controls, live execution console, and core daemon status',
+            'Kontrol server satu klik, konsol hasil eksekusi, dan status daemon utama'
           ),
         },
         {

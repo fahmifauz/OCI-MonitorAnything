@@ -123,7 +123,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'nav-runbooks',
       group: L('Operations', 'Operasional'),
-      label: L('Actions & Maintenance — One-Click Tasks & Daemons', 'Aksi & Perawatan — Perawatan Satu Klik & Daemon Utama'),
+      label: L('Server Controls — One-Click Actions & Daemons', 'Kontrol Server — Aksi Satu Klik & Daemon Utama'),
       hint: L('Operations', 'Operasional'),
       icon: <Wrench className="h-4 w-4 text-cyan-400" />,
       run: () => onNavigate('runbooks'),
