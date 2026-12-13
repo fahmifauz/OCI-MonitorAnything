@@ -149,37 +149,41 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Executive Endpoint & TLS KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="aurora-card rounded-2xl p-4">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+      {/* Executive Endpoint & TLS Machined KPI Rail */}
+      <section className="aurora-card rounded-2xl grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-r lg:border-b-0 border-[var(--border-subtle)]">
+          <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Healthy Endpoints', 'Endpoint Normal')}
           </div>
-          <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
+          <div
+            className={`text-xl font-bold font-mono mt-1 tabular ${
+              healthyCount < probes.length ? 'text-amber-400' : 'text-[var(--text-primary)]'
+            }`}
+          >
             {healthyCount}/{probes.length}
           </div>
         </div>
-        <div className="aurora-card rounded-2xl p-4">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
+          <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Average TTFB', 'Rata-Rata TTFB')}
           </div>
-          <div className="text-xl font-bold font-mono text-cyan-400 mt-1">{avgTtfb} ms</div>
+          <div className="text-xl font-bold font-mono text-sky-400 mt-1 tabular">{avgTtfb} ms</div>
         </div>
-        <div className="aurora-card rounded-2xl p-4">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="p-4 sm:p-5 border-r border-[var(--border-subtle)]">
+          <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('24h Availability', 'Ketersediaan 24 Jam')}
           </div>
-          <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1">
+          <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1 tabular">
             {avgUptime.toFixed(2)}%
           </div>
         </div>
-        <div className="aurora-card rounded-2xl p-4">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="p-4 sm:p-5">
+          <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Shortest SSL Left', 'Sisa SSL Terpendek')}
           </div>
           <div
-            className={`text-xl font-bold font-mono mt-1 ${
-              minSSL !== null && minSSL <= 14 ? 'text-amber-400' : 'text-emerald-400'
+            className={`text-xl font-bold font-mono mt-1 tabular ${
+              minSSL !== null && minSSL <= 14 ? 'text-amber-400' : 'text-[var(--text-primary)]'
             }`}
           >
             {minSSL !== null ? `${minSSL} ${L('days', 'hari')}` : '—'}
@@ -191,15 +195,15 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="overflow-x-auto no-scrollbar -mx-1 px-1">
           {nodes.length > 1 ? (
-            <div className="flex items-center gap-1.5 w-max">
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl aurora-elevated w-max">
               {['ALL', ...nodes.map((n) => n.id)].map((id) => (
                 <button
                   key={id}
                   onClick={() => setNodeFilter(id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1 rounded-lg text-xs font-mono cursor-pointer whitespace-nowrap transition-colors ${
                     nodeFilter === id
-                      ? 'aurora-btn-primary'
-                      : 'aurora-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'seg-active'
+                      : 'border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {id === 'ALL' ? L(`All Servers (${nodes.length})`, `Semua Server (${nodes.length})`) : id}
@@ -232,7 +236,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
       </div>
 
       {toast && (
-        <div className="rounded-xl px-4 py-2.5 text-xs font-mono aurora-card text-emerald-400 flex items-center justify-between">
+        <div className="rounded-xl px-4 py-2.5 text-xs font-mono aurora-card text-sky-300 flex items-center justify-between">
           <span>{toast}</span>
           <button onClick={() => setToast('')} className="cursor-pointer opacity-70">
             <X className="h-3.5 w-3.5" />
@@ -286,7 +290,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                            p.latest?.ok ? 'bg-emerald-400' : 'bg-rose-500'
+                            p.latest?.ok ? 'dot-live' : 'bg-rose-500'
                           }`}
                         />
                         <a
@@ -314,7 +318,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                               <span
                                 key={idx}
                                 className={`w-1 h-3 rounded-full ${
-                                  h.ok ? 'bg-emerald-400/75' : 'bg-rose-500'
+                                  h.ok ? 'bg-sky-400/75' : 'bg-rose-500'
                                 }`}
                               />
                             ))}
@@ -344,7 +348,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
           <div className="lg:col-span-6 aurora-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-                <Lock className="h-4 w-4 text-emerald-400" />
+                <Lock className="h-4 w-4 text-sky-400" />
                 {L('TLS Certificate Expiry', 'Masa Berlaku Sertifikat TLS')}
               </h3>
               <span className="text-[11px] font-mono text-[var(--text-muted)]">
@@ -369,13 +373,16 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                         </span>
                         <span
                           className={`font-mono font-semibold whitespace-nowrap ${
-                            days <= 14 ? 'text-amber-400' : 'text-emerald-400'
+                            days <= 14 ? 'text-amber-400' : 'text-[var(--text-secondary)]'
                           }`}
                         >
-                          {days} {L('days', 'hari')} · {p.latest?.ssl_issuer || 'TLS'}
+                          <span className={days <= 14 ? 'text-amber-400' : 'text-[var(--text-primary)]'}>
+                            {days} {L('days', 'hari')}
+                          </span>{' '}
+                          · {p.latest?.ssl_issuer || 'TLS'}
                         </span>
                       </div>
-                      <ProgressBar value={pct} tone={days <= 14 ? 'amber' : 'emerald'} height={4} />
+                      <ProgressBar value={pct} tone={days <= 14 ? 'amber' : 'platinum'} height={4} />
                     </div>
                   )
                 })}
@@ -410,7 +417,7 @@ export const AppsEdgeView: React.FC<AppsEdgeViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         {isUp ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-sky-400 shrink-0" />
                         ) : (
                           <XCircle className="h-4 w-4 text-rose-400 shrink-0" />
                         )}

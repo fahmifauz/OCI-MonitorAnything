@@ -145,8 +145,8 @@ const AppShell: React.FC<{
     localStorage.setItem('oci-noc-theme', theme)
     const wa = getTgWebApp()
     if (wa?.initData) {
-      wa.setHeaderColor?.(theme === 'light' ? '#ffffff' : '#0a0d1a')
-      wa.setBackgroundColor?.(theme === 'light' ? '#f5f7fb' : '#070913')
+      wa.setHeaderColor?.(theme === 'light' ? '#fbfcfd' : '#07090f')
+      wa.setBackgroundColor?.(theme === 'light' ? '#f4f6f9' : '#05070b')
     }
   }, [theme])
 
@@ -365,8 +365,9 @@ const AppShell: React.FC<{
       )
     }
     if (id === 'pulse' && overview) {
+      const ok = nodesOnline === nodesTotal && nodesTotal > 0
       return (
-        <span className="text-[10.5px] font-mono text-emerald-400">
+        <span className={`text-[10.5px] font-mono ${ok ? 'text-sky-400' : 'text-amber-400'}`}>
           {nodesOnline}/{nodesTotal}
         </span>
       )
@@ -450,8 +451,8 @@ const AppShell: React.FC<{
                 <div className="text-[13.5px] font-bold tracking-tight text-[var(--text-primary)] truncate">
                   {appName}
                 </div>
-                <div className="text-[9.5px] font-mono text-cyan-400 uppercase tracking-wider truncate">
-                  {L('Oracle Cloud Control Plane', 'Panel Kontrol Oracle Cloud')}
+                <div className="text-[9.5px] font-mono text-sky-400 uppercase tracking-[0.12em] truncate">
+                  {L('OCI Control Plane', 'Panel Kontrol OCI')}
                 </div>
               </div>
             )}
@@ -493,9 +494,9 @@ const AppShell: React.FC<{
             <>
               <button
                 onClick={() => setAddNodeOpen(true)}
-                className="w-full py-2 px-3 rounded-xl aurora-elevated hover:border-cyan-500/40 text-xs font-mono text-cyan-400 flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 px-3 rounded-xl aurora-elevated hover:border-sky-400/35 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <PlusCircle className="h-3.5 w-3.5" />
+                <PlusCircle className="h-3.5 w-3.5 text-sky-400" />
                 {L('Add Server', 'Tambah Server')}
               </button>
               <div className="aurora-elevated rounded-xl px-3 py-2.5 space-y-1 font-mono text-[11px]">
@@ -503,16 +504,18 @@ const AppShell: React.FC<{
                   <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        nodesOnline === nodesTotal && nodesTotal > 0 ? 'bg-emerald-400' : 'bg-amber-400'
+                        nodesOnline === nodesTotal && nodesTotal > 0 ? 'dot-live' : 'bg-amber-400'
                       }`}
                     />
                     {L('Fleet', 'Armada')} {nodesOnline}/{nodesTotal}
                   </span>
-                  <span className="text-emerald-400">{fmtMoney(costMtd, currency)}</span>
+                  <span className={costMtd > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'}>
+                    {fmtMoney(costMtd, currency)}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                   <span className="truncate pr-2">{sidebarLinkLabel}</span>
-                  <span className="text-cyan-400 shrink-0">{sidebarLinkVal}</span>
+                  <span className="text-sky-400 shrink-0">{sidebarLinkVal}</span>
                 </div>
               </div>
             </>
@@ -554,17 +557,41 @@ const AppShell: React.FC<{
                   setDrawerOpen(false)
                   setAddNodeOpen(true)
                 }}
-                className="w-full py-2 px-3 rounded-xl aurora-elevated text-xs font-mono text-cyan-400 flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 px-3 rounded-xl aurora-elevated text-xs font-mono text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <PlusCircle className="h-3.5 w-3.5" />
+                <PlusCircle className="h-3.5 w-3.5 text-sky-400" />
                 {L('Add Server', 'Tambah Server')}
               </button>
               <div className="aurora-elevated rounded-xl px-3 py-2.5 flex items-center justify-between font-mono text-[11px]">
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)] font-semibold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className={`h-1.5 w-1.5 rounded-full ${nodesOnline === nodesTotal && nodesTotal > 0 ? 'dot-live' : 'bg-amber-400'}`} />
                   {L('Fleet', 'Armada')} {nodesOnline}/{nodesTotal}
                 </span>
-                <span className="text-emerald-400">{fmtMoney(costMtd, currency)}</span>
+                <span className={costMtd > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'}>
+                  {fmtMoney(costMtd, currency)}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    setCmdOpen(true)
+                  }}
+                  className="py-2 px-2.5 rounded-xl aurora-elevated text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Command className="h-3.5 w-3.5 text-sky-400" />
+                  {L('Search', 'Cari')}
+                </button>
+                <button
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    handleLogout()
+                  }}
+                  className="py-2 px-2.5 rounded-xl aurora-elevated text-[11px] font-mono text-[var(--text-secondary)] hover:text-rose-400 flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {L('Sign Out', 'Keluar')}
+                </button>
               </div>
             </div>
           </aside>
@@ -573,25 +600,29 @@ const AppShell: React.FC<{
 
       {/* 3. Right Content Column */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        <header className="sticky top-0 z-20 h-14 bg-[var(--bg-sidebar)] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-14 glass-header border-b border-[var(--border-subtle)] px-3.5 sm:px-6 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setDrawerOpen(true)}
               aria-label={L('Open navigation', 'Buka navigasi')}
-              className="lg:hidden h-8 w-8 rounded-lg aurora-elevated flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer"
+              className="lg:hidden h-8 w-8 rounded-lg ghost-pill flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer"
             >
               <Menu className="h-4 w-4" />
             </button>
 
+            <span className="lg:hidden shrink-0">
+              <BrandMark size={24} />
+            </span>
+
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] truncate">
-                <span className="hidden sm:inline text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] min-w-0">
+                <span className="hidden sm:inline text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] shrink-0">
                   {meta.groupLabel}
                 </span>
                 <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
                 <span className="truncate">{meta.label}</span>
                 {appConfig?.demo_mode && (
-                  <span className="ml-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                  <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-amber-500/12 text-amber-400 border border-amber-500/25 shrink-0">
                     DEMO
                   </span>
                 )}
@@ -602,34 +633,36 @@ const AppShell: React.FC<{
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <span className="h-8 px-2 sm:px-2.5 rounded-lg font-mono text-[11px] text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className={`h-1.5 w-1.5 rounded-full ${sseLive ? 'dot-live' : 'bg-amber-400'}`} />
+              <span className="hidden sm:inline">{sseLive ? L('LIVE', 'AKTIF') : L('SYNC', 'SINKRON')}</span>
+            </span>
+
+            <div className="hidden sm:block h-4 w-px bg-[var(--border-subtle)] mx-1" />
+
             <button
               onClick={() => setCmdOpen(true)}
-              className="h-8 px-2.5 rounded-lg aurora-elevated text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="hidden sm:inline-flex h-8 px-2.5 rounded-lg ghost-pill text-xs font-mono items-center gap-1.5 cursor-pointer"
               title={L('Quick Command (Ctrl+K)', 'Pintasan Cepat (Ctrl+K)')}
             >
-              <Command className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">⌘K</span>
+              <Command className="h-3.5 w-3.5 text-sky-400" />
+              <span>⌘K</span>
             </button>
-
-            <span className="h-8 px-2.5 rounded-lg aurora-elevated font-mono text-[11px] text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className={`h-1.5 w-1.5 rounded-full ${sseLive ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-              {sseLive ? L('LIVE', 'AKTIF') : L('SYNC', 'SINKRON')}
-            </span>
 
             <button
               onClick={() => setLang(lang === 'en' ? 'id' : 'en')}
               title={L('Switch language (EN / ID)', 'Ganti bahasa (ID / EN)')}
-              className="h-8 px-2 rounded-lg aurora-elevated text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-cyan-400 inline-flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2 rounded-lg ghost-pill text-[11px] font-mono font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
-              <Languages className="h-3.5 w-3.5 text-cyan-400" />
+              <Languages className="h-3.5 w-3.5 text-sky-400" />
               {lang.toUpperCase()}
             </button>
 
             <button
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
               title={L('Toggle theme', 'Ubah tema')}
-              className="h-8 w-8 rounded-lg aurora-elevated flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="h-8 w-8 rounded-lg ghost-pill flex items-center justify-center cursor-pointer"
             >
               {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
@@ -637,7 +670,7 @@ const AppShell: React.FC<{
             <button
               onClick={handleLogout}
               title={L('Sign Out', 'Keluar')}
-              className="h-8 w-8 rounded-lg aurora-elevated flex items-center justify-center text-[var(--text-secondary)] hover:text-rose-400 cursor-pointer"
+              className="hidden sm:flex h-8 w-8 rounded-lg ghost-pill items-center justify-center hover:text-rose-400 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>
@@ -750,8 +783,8 @@ const AppShell: React.FC<{
         </footer>
       </div>
 
-      {/* 4. Mobile Thumb-Friendly Bottom Dock */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-[var(--bg-sidebar)] border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-safe">
+      {/* 4. Mobile Thumb-Friendly Frosted Bottom Dock */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 lg:hidden glass-header border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-safe">
         <div className="grid grid-cols-5 gap-1">
           {MOBILE_PRIMARY_TABS.map((id) => {
             const m = getNavMeta(id, lang)
@@ -760,10 +793,16 @@ const AppShell: React.FC<{
               <button
                 key={id}
                 onClick={() => navigate(id)}
-                className={`py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
-                  active ? 'text-cyan-400 font-semibold' : 'text-[var(--text-muted)]'
+                className={`relative py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
+                  active ? 'text-sky-400 font-semibold' : 'text-[var(--text-muted)]'
                 }`}
               >
+                {active && (
+                  <span
+                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full"
+                    style={{ background: 'linear-gradient(90deg, #e2e8f0, #38bdf8)' }}
+                  />
+                )}
                 {navIcon(id, 'h-4 w-4')}
                 <span className="truncate">{m.shortLabel}</span>
               </button>
@@ -772,15 +811,18 @@ const AppShell: React.FC<{
 
           <button
             onClick={() => setDrawerOpen(true)}
-            className={`relative py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
-              isDrawerRouteActive ? 'text-cyan-400 font-semibold' : 'text-[var(--text-muted)]'
+            className={`relative py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
+              isDrawerRouteActive ? 'text-sky-400 font-semibold' : 'text-[var(--text-muted)]'
             }`}
           >
+            {isDrawerRouteActive && (
+              <span
+                className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full"
+                style={{ background: 'linear-gradient(90deg, #e2e8f0, #38bdf8)' }}
+              />
+            )}
             <LayoutGrid className="h-4 w-4" />
             <span>Menu</span>
-            {isDrawerRouteActive && (
-              <span className="absolute top-1 right-4 h-1.5 w-1.5 rounded-full bg-cyan-400" />
-            )}
             {activeAlerts > 0 && (
               <span className="absolute top-0.5 right-3 h-2 w-2 rounded-full bg-rose-500" />
             )}

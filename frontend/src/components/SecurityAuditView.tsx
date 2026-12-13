@@ -96,53 +96,53 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. Fleet Security Posture KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="aurora-card rounded-2xl p-4">
+      {/* 1. Fleet Security Posture Machined KPI Rail */}
+      <section className="aurora-card rounded-2xl grid grid-cols-2 lg:grid-cols-5 overflow-hidden">
+        <div className="p-4 border-b border-r lg:border-b-0 border-[var(--border-subtle)]">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Active Alerts', 'Peringatan Aktif')}
           </div>
           <div
-            className={`text-xl font-bold font-mono mt-1 ${
-              activeIncidents > 0 ? 'text-amber-400' : 'text-emerald-400'
+            className={`text-xl font-bold font-mono mt-1 tabular ${
+              activeIncidents > 0 ? 'text-amber-400' : 'text-[var(--text-primary)]'
             }`}
           >
             {activeIncidents}
           </div>
         </div>
-        <div className="aurora-card rounded-2xl p-4">
+        <div className="p-4 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Active SSH Sessions', 'Sesi SSH Aktif')}
           </div>
-          <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1">
+          <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1 tabular">
             {totalActiveSSH}
           </div>
         </div>
-        <div className="aurora-card rounded-2xl p-4">
+        <div className="p-4 border-b border-r lg:border-b-0 border-[var(--border-subtle)]">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Failed SSH (24h)', 'SSH Gagal 24 Jam')}
           </div>
           <div
-            className={`text-xl font-bold font-mono mt-1 ${
-              totalFailedSSH > 50 ? 'text-amber-400' : 'text-cyan-400'
+            className={`text-xl font-bold font-mono mt-1 tabular ${
+              totalFailedSSH > 50 ? 'text-amber-400' : 'text-sky-400'
             }`}
           >
             {totalFailedSSH}
           </div>
         </div>
-        <div className="aurora-card rounded-2xl p-4">
+        <div className="p-4 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Fail2ban Banned', 'Blokir Fail2ban')}
           </div>
-          <div className="text-xl font-bold font-mono text-sky-300 mt-1">{totalBanned}</div>
+          <div className="text-xl font-bold font-mono text-sky-300 mt-1 tabular">{totalBanned}</div>
         </div>
-        <div className="aurora-card rounded-2xl p-4 col-span-2 lg:col-span-1">
+        <div className="p-4 col-span-2 lg:col-span-1">
           <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
             {L('Reboot Status', 'Status Reboot')}
           </div>
           <div
             className={`text-sm font-bold font-mono mt-2 ${
-              anyReboot ? 'text-amber-400' : 'text-emerald-400'
+              anyReboot ? 'text-amber-400' : 'text-sky-300'
             }`}
           >
             {anyReboot ? L('REQUIRED', 'DIPERLUKAN') : L('CLEAN', 'AMAN')}
@@ -189,7 +189,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
 
         {filteredAlerts.length === 0 ? (
           <div className="rounded-xl p-4 aurora-elevated flex items-center gap-3 text-xs text-[var(--text-secondary)]">
-            <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="h-5 w-5 text-sky-400 shrink-0" />
             <span>
               {L(
                 'No active incidents. All Oracle Cloud monitoring guardrails are healthy.',
@@ -206,7 +206,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                     <span
                       className={`px-2 py-0.5 rounded font-bold uppercase ${
                         a.status === 'resolved'
-                          ? 'bg-emerald-500/15 text-emerald-400'
+                          ? 'bg-sky-400/12 text-sky-300'
                           : a.severity === 'critical'
                           ? 'bg-rose-500/15 text-rose-400'
                           : 'bg-amber-500/15 text-amber-400'
@@ -234,7 +234,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-lg text-xs font-mono aurora-elevated inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Check className="h-3.5 w-3.5 text-emerald-400" /> {L('Acknowledge', 'Konfirmasi')}
+                    <Check className="h-3.5 w-3.5 text-sky-400" /> {L('Acknowledge', 'Konfirmasi')}
                   </button>
                 )}
               </div>
@@ -257,8 +257,8 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                 <button
                   key={n.id}
                   onClick={() => onSelectNode(n.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono font-semibold cursor-pointer ${
-                    n.id === secNode?.id ? 'aurora-btn-primary' : 'text-[var(--text-secondary)]'
+                  className={`px-3 py-1 rounded-lg text-xs font-mono font-semibold cursor-pointer transition-colors ${
+                    n.id === secNode?.id ? 'seg-active' : 'border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {n.id}
@@ -274,7 +274,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
             <div className="grid grid-cols-3 gap-2.5 text-xs font-mono">
               <div className="aurora-elevated rounded-xl p-3">
                 <div className="text-[10px] text-[var(--text-muted)]">FAIL2BAN</div>
-                <div className="text-xs sm:text-sm font-bold text-emerald-400 mt-1">
+                <div className="text-xs sm:text-sm font-bold text-sky-300 mt-1">
                   {sec?.fail2ban_status || '—'} ({sec?.fail2ban_banned ?? 0})
                 </div>
               </div>
@@ -290,7 +290,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                 <div className="text-[10px] text-[var(--text-muted)]">REBOOT</div>
                 <div
                   className={`text-xs sm:text-sm font-bold mt-1 ${
-                    sec?.reboot_required ? 'text-amber-400' : 'text-emerald-400'
+                    sec?.reboot_required ? 'text-amber-400' : 'text-sky-300'
                   }`}
                 >
                   {sec?.reboot_required ? L('NEEDED', 'PERLU') : L('CLEAN', 'AMAN')}
@@ -374,7 +374,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
       <section className="aurora-card rounded-2xl p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <h4 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-emerald-400" />
+            <ClipboardList className="h-4 w-4 text-sky-400" />
             {L('Operator Audit Trail', 'Riwayat Audit Operator')}
           </h4>
 
@@ -419,7 +419,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
                   <td className="py-2 pr-3 text-[var(--text-secondary)]">{a.target}</td>
                   <td className="py-2 pr-3 text-[var(--text-muted)] hidden md:table-cell">{a.ip || '—'}</td>
                   <td className="py-2">
-                    <span className={a.result === 'ok' ? 'text-emerald-400' : 'text-rose-400'}>
+                    <span className={a.result === 'ok' ? 'text-sky-300' : 'text-rose-400'}>
                       {a.result}
                     </span>
                   </td>

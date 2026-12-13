@@ -45,7 +45,7 @@ export const InfraTabs: React.FC<InfraTabsProps> = ({
                 {t.statusDot && (
                   <span
                     className={`h-2 w-2 rounded-full shrink-0 ${
-                      t.statusDot === 'online' ? 'bg-emerald-400' : 'bg-rose-500'
+                      t.statusDot === 'online' ? 'dot-live' : 'bg-rose-500'
                     }`}
                   />
                 )}

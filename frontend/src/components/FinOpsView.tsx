@@ -188,15 +188,15 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Always-Free Cost Protection Hero */}
-      <section className="aurora-card rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <section className="luxury-hero rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-400">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400">
             <Sparkles className="h-3.5 w-3.5" />
             {L('Always Free Cost Guard & Quota Monitor', 'Proteksi Biaya & Kuota Always Free')}
           </div>
           <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
             {L('Always Free Status:', 'Paket Always Free:')}{' '}
-            <span className={`font-mono ${isFree ? 'text-emerald-400' : 'text-rose-400'}`}>
+            <span className={`font-mono ${isFree ? 'text-sky-300' : 'text-rose-400'}`}>
               {isFree
                 ? L('$0/month', '$0/bulan')
                 : L('Review Active Charges', 'Periksa Tagihan')}
@@ -212,7 +212,7 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono border ${
                 emailGuardActive === nodes.length && nodes.length > 0
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                  ? 'bg-sky-400/10 text-sky-300 border-sky-400/25'
                   : 'bg-amber-500/10 text-amber-400 border-amber-500/25'
               }`}
             >
@@ -222,10 +222,10 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
             </span>
             <button
               onClick={openScheduleModal}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-cyan-500/10 hover:bg-cyan-500/18 text-cyan-400 border border-cyan-500/20 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono aurora-elevated hover:border-sky-400/35 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               title={L('Configure daily Telegram report schedule', 'Atur jadwal laporan harian Telegram')}
             >
-              <Bell className="h-3 w-3" />
+              <Bell className="h-3 w-3 text-sky-400" />
               {L('Daily Report', 'Laporan Harian')}: {dailyLabel}
               <Settings2 className="h-3 w-3 opacity-75 ml-0.5" />
             </button>
@@ -238,8 +238,8 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
               {L('Month-to-Date Spend', 'Tagihan Bulan Berjalan (MTD)')}
             </div>
             <div
-              className={`text-2xl font-bold font-mono whitespace-nowrap ${
-                totalMtd > 0.009 ? 'text-rose-400' : 'text-emerald-400'
+              className={`text-2xl font-bold font-mono whitespace-nowrap tabular ${
+                totalMtd > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'
               }`}
             >
               {fmtMoney(totalMtd, currency)}
@@ -536,8 +536,8 @@ const TenancyPanel: React.FC<{
                 {L('Month-to-Date (MTD)', 'Bulan Berjalan (MTD)')}
               </div>
               <div
-                className={`text-2xl font-bold font-mono whitespace-nowrap mt-0.5 ${
-                  fo.cost_mtd > 0.009 ? 'text-rose-400' : 'text-emerald-400'
+                className={`text-2xl font-bold font-mono whitespace-nowrap mt-0.5 tabular ${
+                  fo.cost_mtd > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'
                 }`}
               >
                 {fmtMoney(fo.cost_mtd, curr)}
@@ -570,7 +570,7 @@ const TenancyPanel: React.FC<{
                     <span
                       className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${
                         safe
-                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
+                          ? 'bg-sky-400/12 text-sky-300 border border-sky-400/25'
                           : 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
                       }`}
                     >
@@ -675,10 +675,10 @@ const TenancyPanel: React.FC<{
           <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                <ShieldCheck className="h-4 w-4 text-sky-400" />
                 {L('7-Day Idle Guardrail (20% Reclaim Threshold)', 'Proteksi Idle 7 Hari (Ambang 20%)')}
               </span>
-              <span className={`font-mono font-semibold ${fo.idle_safe ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <span className={`font-mono font-semibold ${fo.idle_safe ? 'text-sky-300' : 'text-amber-400'}`}>
                 {fo.idle_safe ? L('SAFE', 'AMAN') : L('CHECK', 'PERLU CEK')}
               </span>
             </div>
@@ -784,7 +784,7 @@ const IAMAutoFillCard: React.FC<{
           >
             <span>{dgName}</span>
             {copiedKey === 'dg_name' ? (
-              <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+              <Check className="h-3 w-3 text-sky-400 shrink-0" />
             ) : (
               <Copy className="h-3 w-3 text-cyan-400 shrink-0" />
             )}
@@ -826,7 +826,7 @@ const IAMAutoFillCard: React.FC<{
             onClick={() => copyText('dg', matchingRule)}
             className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 cursor-pointer"
           >
-            {copiedKey === 'dg' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copiedKey === 'dg' ? <Check className="h-3 w-3 text-sky-400" /> : <Copy className="h-3 w-3" />}
             {copiedKey === 'dg' ? L('Copied', 'Tersalin') : L('Copy Rule', 'Salin Rule')}
           </button>
         </div>
@@ -850,13 +850,13 @@ const IAMAutoFillCard: React.FC<{
             type="button"
             onClick={() => copyText('pol_name', policyName)}
             title={L('Click to copy Policy name', 'Klik untuk salin nama Policy')}
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#050710] border border-[var(--border-subtle)] hover:border-emerald-500/50 text-[var(--text-primary)] font-mono text-[11px] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#050710] border border-[var(--border-subtle)] hover:border-sky-400/50 text-[var(--text-primary)] font-mono text-[11px] cursor-pointer transition-colors"
           >
             <span>{policyName}</span>
             {copiedKey === 'pol_name' ? (
-              <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+              <Check className="h-3 w-3 text-sky-400 shrink-0" />
             ) : (
-              <Copy className="h-3 w-3 text-emerald-400 shrink-0" />
+              <Copy className="h-3 w-3 text-sky-400 shrink-0" />
             )}
           </button>
         </div>
@@ -868,11 +868,11 @@ const IAMAutoFillCard: React.FC<{
             onClick={() => copyText('pol', policyStatements)}
             className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 cursor-pointer"
           >
-            {copiedKey === 'pol' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copiedKey === 'pol' ? <Check className="h-3 w-3 text-sky-400" /> : <Copy className="h-3 w-3" />}
             {copiedKey === 'pol' ? L('Copied', 'Tersalin') : L('Copy 6 Statements', 'Salin 6 Baris')}
           </button>
         </div>
-        <pre className="p-2.5 rounded-lg bg-[#050710] text-emerald-300 font-mono text-[10.5px] leading-relaxed overflow-x-auto">
+        <pre className="p-2.5 rounded-lg bg-[#050710] text-slate-200 font-mono text-[10.5px] leading-relaxed overflow-x-auto">
           {policyStatements}
         </pre>
       </div>
@@ -901,7 +901,7 @@ const QuotaItem: React.FC<{ label: string; used: number; limit: number; unit: st
           {used >= 100 ? used.toFixed(0) : used.toFixed(1)} / {limit >= 100 ? limit.toFixed(0) : limit} {unit}
         </span>
       </div>
-      <ProgressBar value={pct} tone={pct >= 99 ? 'cyan' : 'emerald'} height={5} />
+      <ProgressBar value={pct} tone={pct >= 99 ? 'cyan' : 'aurora'} height={5} />
     </div>
   )
 }
@@ -913,12 +913,12 @@ const IdleBar: React.FC<{ label: string; value: number | null }> = ({ label, val
     <div className="space-y-1.5 text-xs font-mono">
       <div className="flex justify-between">
         <span className="text-[var(--text-secondary)]">{label}</span>
-        <span className={`inline-flex items-center gap-1 ${ok ? 'text-emerald-400' : 'text-amber-400'}`}>
+        <span className={`inline-flex items-center gap-1 ${ok ? 'text-[var(--text-primary)]' : 'text-amber-400'}`}>
           {value !== null ? `${v.toFixed(1)}%` : '—'}
-          {value !== null && ok && <CheckCircle2 className="h-3 w-3" />}
+          {value !== null && ok && <CheckCircle2 className="h-3 w-3 text-sky-400" />}
         </span>
       </div>
-      <ProgressBar value={v} tone={ok ? 'emerald' : 'amber'} threshold={20} height={6} />
+      <ProgressBar value={v} tone={ok ? 'aurora' : 'amber'} threshold={20} height={5} />
     </div>
   )
 }
@@ -943,7 +943,7 @@ const BudgetGuardSection: React.FC<{
           {L('OCI Budget Guard & Email Alerts', 'Pengaman Biaya OCI & Notifikasi Email')}
         </span>
         <div className="flex items-center gap-2">
-          <span className={`font-mono font-semibold ${hasGuard ? 'text-emerald-400' : 'text-amber-400'}`}>
+          <span className={`font-mono font-semibold ${hasGuard ? 'text-sky-300' : 'text-amber-400'}`}>
             {hasGuard ? L('ACTIVE', 'AKTIF') : L('NOT SET', 'BELUM TERPASANG')}
           </span>
           <button
@@ -979,7 +979,7 @@ const BudgetGuardSection: React.FC<{
               <div key={`${b.name}-${idx}`} className="aurora-elevated rounded-xl p-3.5 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-sky-400 shrink-0" />
                     <span className="font-mono font-semibold text-[var(--text-primary)] truncate">
                       {b.name}
                     </span>
@@ -987,8 +987,8 @@ const BudgetGuardSection: React.FC<{
                       {resetLabel}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-emerald-400 whitespace-nowrap">
-                    {L('Limit:', 'Batas:')} <strong>{limitAmt}</strong>
+                  <span className="font-mono text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
+                    {L('Limit:', 'Batas:')} <strong className="text-[var(--text-primary)]">{limitAmt}</strong>
                   </span>
                 </div>
 

@@ -109,7 +109,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       group: L('Infrastructure', 'Infrastruktur'),
       label: L('Storage & Disk — Volumes, Disk I/O & Folders', 'Penyimpanan & Disk — Volume, Disk I/O & Direktori'),
       hint: L('Infrastructure', 'Infrastruktur'),
-      icon: <HardDrive className="h-4 w-4 text-emerald-400" />,
+      icon: <HardDrive className="h-4 w-4 text-slate-300" />,
       run: () => onNavigate('storage'),
     },
     {
@@ -117,7 +117,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       group: L('Billing & Quotas', 'Biaya & Kuota'),
       label: L('FinOps & Always Free — 30d Billing, Quotas & Budget Guard', 'Tagihan & Always Free — Riwayat 30 Hari, Kuota & Pengaman Biaya'),
       hint: L('Billing', 'Biaya'),
-      icon: <Cloud className="h-4 w-4 text-emerald-400" />,
+      icon: <Cloud className="h-4 w-4 text-sky-400" />,
       run: () => onNavigate('finops'),
     },
     {
@@ -154,7 +154,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           group: L('Node Shortcuts', 'Pintasan Server'),
           label: L(`Disk Breakdown — ${n.id}${locTag}`, `Rincian Penyimpanan — ${n.id}${locTag}`),
           hint: 'disk',
-          icon: <HardDrive className="h-4 w-4 text-emerald-400" />,
+          icon: <HardDrive className="h-4 w-4 text-slate-300" />,
           run: () => onOpenNode('storage', n.id),
         },
       ]
@@ -172,7 +172,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       group: L('Quick Actions', 'Aksi Cepat'),
       label: L('Sync OCI Billing & Quotas (All Nodes)', 'Sinkronkan Tagihan & Kuota OCI (Semua Server)'),
       hint: 'OCI Usage API',
-      icon: <RefreshCw className="h-4 w-4 text-emerald-400" />,
+      icon: <RefreshCw className="h-4 w-4 text-sky-400" />,
       run: () => onRunAction('sync_all'),
     },
     {

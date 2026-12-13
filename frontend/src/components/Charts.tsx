@@ -2,8 +2,31 @@ import React, { useId, useMemo, useState } from 'react'
 import { fmtTime } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 
+/* Monotone cubic spline path builder — silky smooth curves with zero overshoot */
+function buildSmoothPath(pts: { x: number; y: number }[], minY: number, maxY: number): string {
+  if (pts.length === 0) return ''
+  if (pts.length === 1) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`
+  if (pts.length === 2) {
+    return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)} L${pts[1].x.toFixed(1)},${pts[1].y.toFixed(1)}`
+  }
+  let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[Math.min(pts.length - 1, i + 2)]
+    const clamp = (v: number) => Math.max(minY, Math.min(maxY, v))
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = clamp(p1.y + (p2.y - p0.y) / 6)
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = clamp(p2.y - (p3.y - p1.y) / 6)
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`
+  }
+  return d
+}
+
 /* ==========================================================================
-   Aurora Wave Sparkline (Smooth Gradient Stroke + Area)
+   Aurora Wave Sparkline (Smooth Cubic Spline Gradient Stroke + Area)
    ========================================================================== */
 export const AuroraWave: React.FC<{
   data: number[]
@@ -17,14 +40,14 @@ export const AuroraWave: React.FC<{
   const H = height
   const pad = 4
   const vals = data.length >= 2 ? data : [0, ...(data.length ? data : [0])]
-  const hi = max !== undefined ? max : Math.max(1, ...vals) * 1.18
+  const hi = max !== undefined ? max : Math.max(1, ...vals) * 1.24
 
   const pts = vals.map((v, i) => ({
     x: pad + (i / (vals.length - 1)) * (W - pad * 2),
     y: H - pad - (Math.max(0, Math.min(hi, v)) / hi) * (H - pad * 2),
   }))
 
-  const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const line = buildSmoothPath(pts, pad, H - pad)
   const area = `${line} L${pts[pts.length - 1].x.toFixed(1)},${H} L${pts[0].x.toFixed(1)},${H} Z`
   const last = pts[pts.length - 1]
 
@@ -36,13 +59,13 @@ export const AuroraWave: React.FC<{
           <stop offset="100%" stopColor={toColor} />
         </linearGradient>
         <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={toColor} stopOpacity="0.22" />
+          <stop offset="0%" stopColor={toColor} stopOpacity="0.20" />
           <stop offset="100%" stopColor={fromColor} stopOpacity="0.0" />
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#fill-${id})`} />
-      <path d={line} fill="none" stroke={`url(#stroke-${id})`} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last.x} cy={last.y} r="3.2" fill={toColor} stroke="var(--bg-surface)" strokeWidth="1.5" />
+      <path d={line} fill="none" stroke={`url(#stroke-${id})`} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last.x} cy={last.y} r="3.4" fill={toColor} stroke="var(--bg-surface)" strokeWidth="1.5" />
     </svg>
   )
 }
@@ -52,7 +75,7 @@ export const AuroraWave: React.FC<{
    ========================================================================== */
 export const ProgressBar: React.FC<{
   value: number
-  tone?: 'aurora' | 'emerald' | 'amber' | 'rose' | 'cyan'
+  tone?: 'aurora' | 'emerald' | 'platinum' | 'amber' | 'rose' | 'cyan'
   threshold?: number
   height?: number
 }> = ({ value, tone = 'aurora', threshold, height = 7 }) => {
@@ -63,11 +86,11 @@ export const ProgressBar: React.FC<{
       ? { background: '#f43f5e' }
       : tone === 'amber'
       ? { background: '#f59e0b' }
-      : tone === 'emerald'
-      ? { background: 'linear-gradient(90deg, #10b981, #34d399)' }
+      : tone === 'platinum' || tone === 'emerald'
+      ? { background: 'linear-gradient(90deg, #94a3b8, #e2e8f0)' }
       : tone === 'cyan'
-      ? { background: 'linear-gradient(90deg, #06b6d4, #38bdf8)' }
-      : { background: 'linear-gradient(90deg, #e2e8f0, #38bdf8)' }
+      ? { background: 'linear-gradient(90deg, #0284c7, #38bdf8)' }
+      : { background: 'linear-gradient(90deg, #cbd5e1, #38bdf8)' }
 
   return (
     <div
@@ -122,9 +145,17 @@ export const EnterpriseChart: React.FC<{
   const count = timestamps.length
 
   const yMax = useMemo(() => {
-    if (fixedMax !== undefined) return fixedMax
     let m = 0
     for (const s of series) for (const v of s.values) if (v > m) m = v
+    if (fixedMax === 100) {
+      // Smart auto-scale for percentage charts so 20-30% workloads stay legible instead of flattened
+      const target = m * 1.35
+      if (target <= 40) return 40
+      if (target <= 60) return 60
+      if (target <= 80) return 80
+      return 100
+    }
+    if (fixedMax !== undefined) return fixedMax
     return m <= 0 ? 10 : m * 1.18
   }, [series, fixedMax])
 
@@ -241,9 +272,23 @@ export const EnterpriseChart: React.FC<{
               </text>
             ))}
 
+            {fixedMax === 100 && yMax >= 40 && (
+              <g>
+                <line
+                  x1={padL}
+                  x2={W - padR}
+                  y1={getY(20)}
+                  y2={getY(20)}
+                  stroke="#38bdf8"
+                  strokeOpacity="0.28"
+                  strokeDasharray="4 4"
+                />
+              </g>
+            )}
+
             {series.map((s) => {
-              const pts = s.values.map((v, i) => `${getX(i).toFixed(1)},${getY(v).toFixed(1)}`)
-              const line = `M${pts.join(' L')}`
+              const pts = s.values.map((v, i) => ({ x: getX(i), y: getY(v) }))
+              const line = buildSmoothPath(pts, padT, padT + plotH)
               const area = `${line} L${getX(count - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${getX(0).toFixed(1)},${(padT + plotH).toFixed(1)} Z`
               return (
                 <g key={s.key}>
@@ -354,13 +399,13 @@ export const BillingHistoryChart: React.FC<{
             {L('Daily Billing History (30 Days)', 'Riwayat Tagihan Harian (30 Hari)')}
           </span>
           {allZero && (
-            <span className="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 whitespace-nowrap">
+            <span className="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-sky-400/10 border border-sky-400/25 text-sky-300 whitespace-nowrap">
               {L('Zero Billed Charges', 'Nol Biaya Tagihan')}
             </span>
           )}
         </div>
         <span className="text-xs font-mono text-[var(--text-secondary)] whitespace-nowrap">
-          {fmtDateShort(activePoint.date)}: <strong className={activePoint.cost > 0.001 ? 'text-rose-400' : 'text-emerald-400'}>{currency} {activePoint.cost.toFixed(2)}</strong>
+          {fmtDateShort(activePoint.date)}: <strong className={activePoint.cost > 0.001 ? 'text-rose-400' : 'text-[var(--text-primary)]'}>{currency} {activePoint.cost.toFixed(2)}</strong>
         </span>
       </div>
 
@@ -397,8 +442,8 @@ export const BillingHistoryChart: React.FC<{
                           ? 'bg-rose-400'
                           : 'bg-rose-500'
                         : isSelected
-                        ? 'bg-emerald-300'
-                        : 'bg-emerald-500/55'
+                        ? 'bg-sky-300'
+                        : 'bg-sky-400/45'
                     }`}
                     style={{ height: `${barPct}%` }}
                   />

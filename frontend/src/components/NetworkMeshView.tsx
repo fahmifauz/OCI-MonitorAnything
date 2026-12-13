@@ -207,7 +207,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                     ? `${interconnect.cloudflare_ms.toFixed(1)} ms Edge`
                     : L('Measuring...', 'Mengukur...')}
                 </span>
-                <div className="h-[2px] flex-1 bg-gradient-to-r from-cyan-400/80 to-emerald-400/80 rounded-full" />
+                <div className="h-[2px] flex-1 bg-gradient-to-r from-sky-400/80 to-slate-300/75 rounded-full" />
               </div>
               <span className="text-[10.5px] font-mono text-[var(--text-muted)]">
                 {L('Single-Node Mode · Direct Internet', 'Mode Satu Server · Jaringan Langsung')}
@@ -216,7 +216,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
 
             <div className="md:col-span-4 aurora-elevated rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-300 font-semibold">
                   {L('GLOBAL EDGE & OCI API', 'EDGE GLOBAL & OCI API')}
                 </div>
                 <div className="text-sm font-bold font-mono text-[var(--text-primary)] mt-0.5 flex items-center gap-1.5">
@@ -227,7 +227,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                 </div>
               </div>
               <div className="text-right font-mono shrink-0">
-                <div className="text-xs font-semibold text-emerald-400">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
                   {interconnect?.oci_api_ms ? `${interconnect.oci_api_ms.toFixed(1)} ms` : '—'}
                 </div>
                 <div className="text-[10px] text-[var(--text-muted)]">OCI API</div>
@@ -292,7 +292,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                           ? `${peer.rtt_ms.toFixed(1)} ms RTT`
                           : L('Unreachable', 'Terputus')}
                       </span>
-                      <div className="h-[2px] flex-1 bg-gradient-to-r from-cyan-400/80 to-emerald-400/80 rounded-full" />
+                      <div className="h-[2px] flex-1 bg-gradient-to-r from-sky-400/80 to-slate-300/75 rounded-full" />
                     </div>
                     <span className="text-[10.5px] font-mono text-[var(--text-muted)]">
                       {L('WSS Telemetry · Direct TLS 1.3', 'Telemetri WSS · TLS 1.3 Langsung')}
@@ -305,11 +305,11 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                       if (peerNode) onOpenCompute(peerNode.id)
                     }}
                     className={`md:col-span-4 aurora-elevated rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
-                      isSelected ? 'border-emerald-500/45' : 'hover:border-emerald-500/40'
+                      isSelected ? 'border-sky-400/40' : 'hover:border-sky-400/35'
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-sky-300 font-semibold">
                         {L('AGENT', 'AGEN')} · {(peer.region || peerNode?.region || 'OCI').toUpperCase()}
                       </div>
                       <div className="text-sm font-bold font-mono text-[var(--text-primary)] mt-0.5">
@@ -320,7 +320,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                       </div>
                     </div>
                     <div className="text-right font-mono shrink-0">
-                      <div className="text-xs font-semibold text-emerald-400">
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">
                         {peerNode?.live?.metric
                           ? fmtBitrate(peerNode.live.metric.net_rx_bps + peerNode.live.metric.net_tx_bps)
                           : '—'}
@@ -347,7 +347,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                   </span>
                   <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
                     <span>
-                      min <strong className="text-emerald-400">{rttStats.min.toFixed(1)}ms</strong>
+                      min <strong className="text-[var(--text-primary)]">{rttStats.min.toFixed(1)}ms</strong>
                     </span>
                     <span>
                       {L('avg', 'rerata')}{' '}
@@ -383,7 +383,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className={`h-2 w-2 rounded-full shrink-0 ${
-                      n.status === 'online' ? 'bg-emerald-400' : 'bg-rose-500'
+                      n.status === 'online' ? 'dot-live' : 'bg-rose-500'
                     }`}
                   />
                   <span className="text-sm font-bold font-mono text-[var(--text-primary)]">{n.id}</span>
@@ -401,7 +401,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                   >
                     {n.public_ip}
                     {copiedIp === n.public_ip ? (
-                      <Check className="h-3 w-3 text-emerald-400" />
+                      <Check className="h-3 w-3 text-sky-400" />
                     ) : (
                       <Copy className="h-3 w-3 opacity-70" />
                     )}
@@ -414,7 +414,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                   <div className="text-[10px] text-[var(--text-muted)]">
                     {L('INBOUND (RX)', 'MASUK (RX)')}
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-emerald-400 mt-0.5">
+                  <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] mt-0.5 tabular">
                     {m ? fmtBitrate(m.net_rx_bps) : '—'}
                   </div>
                 </div>
@@ -457,10 +457,10 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
                 <button
                   key={r}
                   onClick={() => setRange(r)}
-                  className={`px-2 py-1 rounded-md text-[11px] font-mono cursor-pointer ${
+                  className={`px-2 py-1 rounded-md text-[11px] font-mono cursor-pointer transition-colors ${
                     range === r
-                      ? 'aurora-btn-primary'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      ? 'seg-active'
+                      : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {r}
@@ -483,7 +483,7 @@ export const NetworkMeshView: React.FC<NetworkMeshViewProps> = ({
             subtitle={`${L('VNIC RX / TX Throughput', 'Kecepatan RX / TX VNIC')} (${range})`}
             timestamps={chart.ts}
             series={[
-              { key: 'rx', label: 'RX', color: '#10b981', values: chart.rx, format: (v) => `${v.toFixed(2)} Mbps` },
+              { key: 'rx', label: 'RX', color: '#cbd5e1', values: chart.rx, format: (v) => `${v.toFixed(2)} Mbps` },
               { key: 'tx', label: 'TX', color: '#38bdf8', values: chart.tx, format: (v) => `${v.toFixed(2)} Mbps` },
             ]}
           />

@@ -43,7 +43,7 @@ var (
 	colPlatinum = color.RGBA{203, 213, 225, 255} // #cbd5e1 brushed platinum silver
 	colTeal     = color.RGBA{34, 211, 238, 255}  // #22d3ee crisp aqua-cyan
 	colSilver   = color.RGBA{148, 163, 184, 255} // #94a3b8 satin titanium
-	colEmerald  = color.RGBA{16, 185, 129, 255}  // #10b981 semantic healthy
+	colIce      = color.RGBA{125, 211, 252, 255} // #7dd3fc luminous frost sky
 	colAmber    = color.RGBA{245, 158, 11, 255}  // #f59e0b semantic warning
 	colRose     = color.RGBA{244, 63, 94, 255}   // #f43f5e semantic critical
 )
@@ -183,7 +183,7 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 
 	// Right header: Health Score pill + Local Timestamp
 	score := snap.Summary.HealthScore
-	scoreCol := colEmerald
+	scoreCol := colCyan
 	if score < 70 {
 		scoreCol = colRose
 	} else if score < 90 {
@@ -193,9 +193,13 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 	pillFace := fb.face("mb", 13.5)
 	pillW := measureText(pillFace, scoreTxt) + 42
 	pillX := chartCanvasW - 36 - pillW
-	drawRoundedBox(img, pillX, 26, pillW, 30, 15, blendColor(colCard, scoreCol, 0.16), blendColor(colBorder, scoreCol, 0.50))
+	drawRoundedBox(img, pillX, 26, pillW, 30, 15, blendColor(colCard, scoreCol, 0.14), blendColor(colBorder, scoreCol, 0.45))
 	drawFilledCircle(img, float32(pillX+16), 41, 4.2, scoreCol)
-	drawText(img, pillFace, scoreTxt, pillX+28, 45, scoreCol)
+	pillTextCol := colTextPri
+	if score < 90 {
+		pillTextCol = scoreCol
+	}
+	drawText(img, pillFace, scoreTxt, pillX+28, 45, pillTextCol)
 
 	nowStr := FormatDateTime(NowLocal(), " · ")
 	drawTextRight(img, fb.face("mr", 13), nowStr, chartCanvasW-36, 72, colTextMuted)
@@ -219,8 +223,8 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 		baseTS[i] = pt.TS
 	}
 
-	cpuColors := []color.RGBA{colCyan, colPlatinum, colEmerald, colAmber}
-	ramColors := []color.RGBA{colTeal, colSilver, colEmerald, colAmber}
+	cpuColors := []color.RGBA{colCyan, colPlatinum, colIce, colAmber}
+	ramColors := []color.RGBA{colTeal, colSilver, colIce, colAmber}
 	cpuSeries := make([]chartSeries, 0, len(nodeIDs))
 	ramSeries := make([]chartSeries, 0, len(nodeIDs))
 	for i, id := range nodeIDs {

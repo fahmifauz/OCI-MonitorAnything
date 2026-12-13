@@ -5,35 +5,45 @@
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Obsidian Platinum Cyan — Enterprise Luxury Dark */
-    --bg-canvas: #07090e;
-    --bg-sidebar: #0a0c13;
-    --bg-surface: #0e121b;
-    --bg-elevated: #141925;
+    /* Obsidian Platinum Luxury — Machined Dark */
+    --bg-canvas: #05070b;
+    --bg-sidebar: #07090f;
+    --bg-header: rgba(7, 9, 15, 0.78);
+    --bg-surface: #0b0e16;
+    --bg-elevated: rgba(5, 7, 11, 0.56);
     --bg-overlay: #0c1018;
-    --border-subtle: rgba(203, 213, 225, 0.10);
-    --border-sheen: rgba(226, 232, 240, 0.16);
-    --border-strong: rgba(56, 189, 248, 0.34);
-    --border-card-hover: rgba(226, 232, 240, 0.24);
+    --border-subtle: rgba(255, 255, 255, 0.058);
+    --border-sheen: rgba(226, 232, 240, 0.14);
+    --border-strong: rgba(56, 189, 248, 0.30);
+    --border-card-hover: rgba(226, 232, 240, 0.16);
     --text-primary: #f8fafc;
     --text-secondary: #cbd5e1;
-    --text-muted: #7c8a9e;
+    --text-muted: #78869b;
+    --ring-start: #ffffff;
+    --ring-mid: #7dd3fc;
+    --ring-end: #38bdf8;
+    --ring-track: rgba(226, 232, 240, 0.09);
   }
 
   html.light {
-    /* Arctic Platinum Cyan — Architectural Light */
-    --bg-canvas: #f5f7fa;
-    --bg-sidebar: #ffffff;
+    /* Arctic Architectural Platinum — Luxury Light */
+    --bg-canvas: #f4f6f9;
+    --bg-sidebar: #fbfcfd;
+    --bg-header: rgba(251, 252, 253, 0.84);
     --bg-surface: #ffffff;
     --bg-elevated: #f1f5f9;
     --bg-overlay: #ffffff;
-    --border-subtle: rgba(15, 23, 42, 0.08);
-    --border-sheen: rgba(15, 23, 42, 0.08);
-    --border-strong: rgba(2, 132, 199, 0.30);
-    --border-card-hover: rgba(15, 23, 42, 0.18);
+    --border-subtle: rgba(15, 23, 42, 0.075);
+    --border-sheen: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(2, 132, 199, 0.28);
+    --border-card-hover: rgba(15, 23, 42, 0.16);
     --text-primary: #09090b;
     --text-secondary: #334155;
     --text-muted: #64748b;
+    --ring-start: #0f172a;
+    --ring-mid: #0284c7;
+    --ring-end: #38bdf8;
+    --ring-track: rgba(15, 23, 42, 0.09);
   }
 
   body {
@@ -42,6 +52,7 @@
     color: var(--text-primary);
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   code, pre, .font-mono {
@@ -50,69 +61,204 @@
   }
 }
 
-/* Restrained static Platinum + Ice-Cyan top ambient sheen (60fps mobile scroll!) */
+/* Engineered obsidian studio canvas with subtle micro dot-grid & overhead platinum-cyan mist */
 .aurora-canvas {
   background-color: var(--bg-canvas);
   background-image:
-    radial-gradient(680px 260px at 16% 0%, rgba(226, 232, 240, 0.055), transparent 70%),
-    radial-gradient(680px 280px at 84% 0%, rgba(56, 189, 248, 0.085), transparent 70%);
-  background-repeat: no-repeat;
+    radial-gradient(760px 320px at 22% -4%, rgba(226, 232, 240, 0.055), transparent 68%),
+    radial-gradient(720px 340px at 84% -6%, rgba(56, 189, 248, 0.09), transparent 70%),
+    radial-gradient(rgba(226, 232, 240, 0.042) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 html.light .aurora-canvas {
   background-image:
-    radial-gradient(680px 240px at 16% 0%, rgba(15, 23, 42, 0.03), transparent 70%),
-    radial-gradient(680px 240px at 84% 0%, rgba(14, 165, 233, 0.055), transparent 70%);
+    radial-gradient(760px 280px at 20% 0%, rgba(15, 23, 42, 0.025), transparent 68%),
+    radial-gradient(720px 280px at 84% 0%, rgba(14, 165, 233, 0.05), transparent 68%),
+    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 .aurora-sidebar {
-  background-color: var(--bg-sidebar);
+  background: linear-gradient(180deg, rgba(13, 17, 27, 0.96) 0%, rgba(7, 9, 15, 0.99) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+html.light .aurora-sidebar {
+  background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
 }
 
-/* Precision anodized obsidian cards with subtle 1px platinum top sheen */
-.aurora-card {
-  background-color: var(--bg-surface);
+/* CNC-Machined Obsidian Glass Cards — fading top specular light, zero harsh wireframe boxes */
+.aurora-card,
+.aurora-card-interactive,
+.luxury-hero {
+  position: relative;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.036) 0%, rgba(255, 255, 255, 0.008) 100%), var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-top-color: var(--border-sheen);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 18px 40px -24px rgba(0, 0, 0, 0.85);
+}
+
+/* Fading specular platinum-cyan rim along top center of every card */
+.aurora-card::before,
+.aurora-card-interactive::before,
+.luxury-hero::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(226, 232, 240, 0.24) 38%,
+    rgba(56, 189, 248, 0.22) 62%,
+    transparent 100%
+  );
+  transition: opacity 180ms ease;
+}
+
+/* Flagship Hero Surface with subtle built-in studio spotlight */
+.luxury-hero {
+  background:
+    radial-gradient(520px 260px at 8% 0%, rgba(56, 189, 248, 0.11), transparent 66%),
+    radial-gradient(460px 220px at 94% 100%, rgba(226, 232, 240, 0.055), transparent 66%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.01) 100%),
+    var(--bg-surface);
+  border-color: rgba(255, 255, 255, 0.075);
+}
+
+.luxury-hero::before {
+  left: 6%;
+  right: 6%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(248, 250, 252, 0.34) 34%,
+    rgba(56, 189, 248, 0.34) 66%,
+    transparent 100%
+  );
 }
 
 .aurora-card-interactive {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-top-color: var(--border-sheen);
-  transition: border-color 140ms ease;
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
 .aurora-card-interactive:hover {
   border-color: var(--border-card-hover);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 20px 44px -22px rgba(0, 0, 0, 0.92);
 }
 
+.aurora-card-interactive:hover::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(248, 250, 252, 0.36) 35%,
+    rgba(56, 189, 248, 0.42) 65%,
+    transparent 100%
+  );
+}
+
+html.light .aurora-card,
+html.light .aurora-card-interactive,
+html.light .luxury-hero {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -16px rgba(15, 23, 42, 0.09);
+}
+
+html.light .luxury-hero {
+  background:
+    radial-gradient(500px 220px at 8% 0%, rgba(14, 165, 233, 0.07), transparent 65%),
+    #ffffff;
+}
+
+html.light .aurora-card::before,
+html.light .aurora-card-interactive::before,
+html.light .luxury-hero::before {
+  background: linear-gradient(90deg, transparent, rgba(2, 132, 199, 0.22), transparent);
+}
+
+/* Recessed dark instrument sub-well (tactile depth inside cards, not another bright box) */
 .aurora-elevated {
   background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+html.light .aurora-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: none;
 }
 
 .aurora-overlay {
-  background-color: var(--bg-overlay);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.68);
+  background: linear-gradient(180deg, rgba(18, 23, 35, 0.98) 0%, rgba(11, 14, 22, 0.99) 100%);
+  border: 1px solid rgba(226, 232, 240, 0.14);
+  box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 html.light .aurora-overlay {
-  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 20px 44px -14px rgba(15, 23, 42, 0.18);
 }
 
+/* Translucent frosted glass topbar & mobile dock */
+.glass-header {
+  background-color: var(--bg-header);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Luminous surgical cyan live indicator dot */
+.dot-live {
+  background-color: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.78);
+}
+html.light .dot-live {
+  background-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+}
+
+/* Ghost unboxed topbar / utility controls */
+.ghost-pill {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.ghost-pill:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+html.light .ghost-pill:hover {
+  background: rgba(15, 23, 42, 0.055);
+  border-color: rgba(15, 23, 42, 0.08);
+  color: #09090b;
+}
+
+/* Sidebar active indicator — quiet platinum-cyan glow */
 .nav-active-pill {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(226, 232, 240, 0.04));
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(255, 255, 255, 0.03) 70%, transparent 100%);
+  border: 1px solid rgba(56, 189, 248, 0.22);
   color: var(--text-primary);
   position: relative;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 html.light .nav-active-pill {
-  background: linear-gradient(90deg, rgba(14, 165, 233, 0.11), rgba(15, 23, 42, 0.03));
-  border: 1px solid rgba(2, 132, 199, 0.26);
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.10), rgba(15, 23, 42, 0.02));
+  border: 1px solid rgba(2, 132, 199, 0.22);
   color: #09090b;
 }
 
@@ -124,29 +270,63 @@ html.light .nav-active-pill {
   bottom: 7px;
   width: 2.5px;
   border-radius: 99px;
-  background: linear-gradient(180deg, #f8fafc, #38bdf8);
+  background: linear-gradient(180deg, #ffffff, #38bdf8);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
 }
 
 html.light .nav-active-pill::before {
   background: linear-gradient(180deg, #09090b, #0284c7);
+  box-shadow: none;
 }
 
 .pb-safe {
   padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
+/* Vercel / Linear signature Brushed Platinum Primary CTA (Dark) & Carbon Black (Light) */
 .aurora-btn-primary {
-  background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
-  color: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  color: #09090b;
   font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 8px 22px -10px rgba(56, 189, 248, 0.42),
+    inset 0 1px 0 #ffffff;
+  transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
 }
 .aurora-btn-primary:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.04);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.5),
+    0 10px 26px -8px rgba(56, 189, 248, 0.58),
+    inset 0 1px 0 #ffffff;
+}
+
+html.light .aurora-btn-primary {
+  background: linear-gradient(180deg, #18181b 0%, #09090b 100%);
+  color: #ffffff;
+  border: 1px solid #09090b;
+  box-shadow: 0 2px 8px -2px rgba(9, 9, 11, 0.35);
+}
+
+/* Quiet frosted Ice-Cyan active state for filter chips & range toggles */
+.seg-active {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #e0f2fe;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.light .seg-active {
+  background: #09090b;
+  border: 1px solid #09090b;
+  color: #ffffff;
 }
 
 .subtab-active {
-  background-color: rgba(203, 213, 225, 0.15);
+  background-color: rgba(226, 232, 240, 0.14);
   color: var(--text-primary);
   font-weight: 600;
 }
@@ -164,9 +344,10 @@ html.light .text-sky-400 {
   color: #0369a1;
 }
 html.light .text-emerald-400 {
-  color: #047857;
+  color: #0369a1;
 }
-html.light .text-amber-400 {
+html.light .text-amber-400,
+html.light .text-amber-300 {
   color: #b45309;
 }
 html.light .text-slate-300 {
@@ -189,10 +370,10 @@ html.light .text-slate-300 {
   transition: background-color 120ms ease;
 }
 .hover-row:hover {
-  background-color: rgba(226, 232, 240, 0.045);
+  background-color: rgba(255, 255, 255, 0.038);
 }
 html.light .hover-row:hover {
-  background-color: rgba(15, 23, 42, 0.045);
+  background-color: rgba(15, 23, 42, 0.04);
 }
 
 button:focus-visible,
@@ -210,6 +391,6 @@ select:focus-visible {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(203, 213, 225, 0.22);
+  background: rgba(203, 213, 225, 0.20);
   border-radius: 9999px;
 }

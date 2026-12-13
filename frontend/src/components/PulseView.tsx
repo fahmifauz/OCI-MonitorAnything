@@ -26,10 +26,10 @@ interface PulseViewProps {
 }
 
 const NODE_GRADIENTS: [string, string][] = [
-  ['#38bdf8', '#cbd5e1'],
-  ['#cbd5e1', '#2dd4bf'],
-  ['#f59e0b', '#fb7185'],
-  ['#94a3b8', '#38bdf8'],
+  ['#e2e8f0', '#38bdf8'],
+  ['#94a3b8', '#7dd3fc'],
+  ['#cbd5e1', '#22d3ee'],
+  ['#64748b', '#38bdf8'],
 ]
 
 export const PulseView: React.FC<PulseViewProps> = memo(
@@ -46,7 +46,7 @@ export const PulseView: React.FC<PulseViewProps> = memo(
     const ringR = 34
     const ringC = 2 * Math.PI * ringR
     const ringOff = ringC - (Math.max(0, Math.min(100, score)) / 100) * ringC
-    const scoreColor = score >= 90 ? '#10b981' : score >= 70 ? '#f59e0b' : '#f43f5e'
+    const scoreStroke = score >= 90 ? 'url(#hero-score-grad)' : score >= 70 ? '#f59e0b' : '#f43f5e'
     const specs = calcFleetSpecs(nodes)
 
     // Distinct human-friendly active regions
@@ -98,37 +98,49 @@ export const PulseView: React.FC<PulseViewProps> = memo(
         )}
 
         {/* 1. Hero Banner: Health Score Ring + Core Pulse + Instant Action */}
-        <section className="aurora-card rounded-2xl p-5 sm:p-6">
+        <section className="luxury-hero rounded-2xl p-5 sm:p-6">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="flex items-center gap-5">
               {/* Circular Fleet Score Ring */}
               <div className="relative h-20 w-20 shrink-0">
-                <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+                <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90 overflow-visible">
+                  <defs>
+                    <linearGradient id="hero-score-grad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" style={{ stopColor: 'var(--ring-start)' }} />
+                      <stop offset="52%" style={{ stopColor: 'var(--ring-mid)' }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--ring-end)' }} />
+                    </linearGradient>
+                  </defs>
                   <circle
                     cx="40"
                     cy="40"
                     r={ringR}
                     fill="none"
-                    stroke="rgba(148,163,184,0.14)"
-                    strokeWidth="6"
+                    stroke="var(--ring-track)"
+                    strokeWidth="5.5"
                   />
                   <circle
                     cx="40"
                     cy="40"
                     r={ringR}
                     fill="none"
-                    stroke={scoreColor}
-                    strokeWidth="6"
+                    stroke={scoreStroke}
+                    strokeWidth="5.5"
                     strokeLinecap="round"
                     strokeDasharray={ringC}
                     strokeDashoffset={ringOff}
+                    style={
+                      score >= 90
+                        ? { filter: 'drop-shadow(0 0 7px rgba(56,189,248,0.45))' }
+                        : undefined
+                    }
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center font-mono">
-                  <span className="text-xl font-bold text-[var(--text-primary)] leading-none">
+                  <span className="text-xl font-bold text-[var(--text-primary)] leading-none tabular">
                     {score}
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)] mt-0.5">
+                  <span className="text-[9px] uppercase tracking-[0.14em] text-[var(--text-muted)] mt-1">
                     {L('SCORE', 'SKOR')}
                   </span>
                 </div>
@@ -136,8 +148,18 @@ export const PulseView: React.FC<PulseViewProps> = memo(
 
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 whitespace-nowrap">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono border whitespace-nowrap ${
+                      activeAlerts.length === 0
+                        ? 'bg-sky-400/10 border-sky-400/25 text-sky-300'
+                        : 'bg-amber-500/12 border-amber-500/30 text-amber-300'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        activeAlerts.length === 0 ? 'dot-live' : 'bg-amber-400'
+                      }`}
+                    />
                     {activeAlerts.length === 0
                       ? L('ALL SYSTEMS OPERATIONAL', 'SEMUA SISTEM NORMAL')
                       : `${activeAlerts.length} ${L('ACTIVE ALERTS', 'PERINGATAN AKTIF')}`}
@@ -184,7 +206,7 @@ export const PulseView: React.FC<PulseViewProps> = memo(
                   {' · '}
                   <span
                     className={`font-mono font-semibold whitespace-nowrap ${
-                      summary.cost_mtd_total > 0.009 ? 'text-rose-400' : 'text-emerald-400'
+                      summary.cost_mtd_total > 0.009 ? 'text-rose-400' : 'text-sky-300'
                     }`}
                   >
                     {summary.cost_mtd_total > 0.009
@@ -198,13 +220,13 @@ export const PulseView: React.FC<PulseViewProps> = memo(
             {/* 3 Hero Metrics + Digest CTA */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 pt-4 lg:pt-0 border-t lg:border-t-0 border-[var(--border-subtle)]">
               <div className="grid grid-cols-3 sm:flex sm:items-center gap-3 sm:gap-5">
-                <button onClick={() => onNavigate('finops')} className="text-left cursor-pointer">
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                <button onClick={() => onNavigate('finops')} className="text-left cursor-pointer group">
+                  <div className="text-[11px] text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors">
                     {L('OCI Spend', 'Biaya OCI')}
                   </div>
                   <div
-                    className={`text-base sm:text-xl font-bold font-mono whitespace-nowrap mt-0.5 ${
-                      summary.cost_mtd_total > 0.009 ? 'text-rose-400' : 'text-emerald-400'
+                    className={`text-base sm:text-xl font-bold font-mono whitespace-nowrap mt-0.5 tabular ${
+                      summary.cost_mtd_total > 0.009 ? 'text-rose-400' : 'text-[var(--text-primary)]'
                     }`}
                   >
                     {fmtMoney(summary.cost_mtd_total, summary.currency)}
@@ -367,8 +389,8 @@ export const PulseView: React.FC<PulseViewProps> = memo(
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className={`h-2 w-2 rounded-full shrink-0 ${
-                            p.latest?.ok ? 'bg-emerald-400' : 'bg-rose-500'
+                          className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                            p.latest?.ok ? 'dot-live' : 'bg-rose-500'
                           }`}
                         />
                         <span className="text-xs sm:text-sm font-medium text-[var(--text-primary)] truncate">
@@ -449,6 +471,10 @@ const PulseNodeCard: React.FC<{
   const city = shortCity(reg, lang)
   const regionDisplay = reg && city && city.toLowerCase() !== reg.toLowerCase() ? `${city} · ${reg}` : reg || 'Oracle Cloud'
 
+  const sparkVals = node.live?.spark_cpu ?? []
+  const sparkPeak = sparkVals.length ? Math.max(...sparkVals) : 25
+  const sparkMax = Math.max(50, Math.min(100, Math.ceil((sparkPeak * 1.45) / 10) * 10))
+
   return (
     <div
       onClick={onTelemetry}
@@ -457,61 +483,62 @@ const PulseNodeCard: React.FC<{
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span className={`h-2 w-2 rounded-full shrink-0 ${online ? 'bg-emerald-400' : 'bg-rose-500'}`} />
-              <h2 className="text-base font-bold font-mono text-[var(--text-primary)]">{node.id}</h2>
-              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`h-2 w-2 rounded-full shrink-0 ${online ? 'dot-live' : 'bg-rose-500'}`} />
+              <h2 className="text-[15px] sm:text-base font-bold font-mono text-[var(--text-primary)] truncate">{node.id}</h2>
+              <span className="hidden sm:inline text-[11px] font-mono text-[var(--text-muted)] whitespace-nowrap shrink-0">
                 {L('Up', 'Aktif')} {fmtUptime(m?.uptime_sec)}
               </span>
             </div>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+            <p className="text-xs text-[var(--text-muted)] mt-1 truncate">
+              <span className="sm:hidden font-mono">{L('Up', 'Aktif')} {fmtUptime(m?.uptime_sec)} · </span>
               {regionDisplay} · {node.cpu_cores} OCPU · {fmtBytes(node.ram_total_bytes, 0)} RAM
             </p>
           </div>
 
           <button
             onClick={onLogs}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-mono aurora-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg text-xs font-mono aurora-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
           >
             <Terminal className="h-3.5 w-3.5 text-sky-400" /> {L('Logs', 'Log')}
           </button>
         </div>
 
         <AuroraWave
-          data={node.live?.spark_cpu ?? []}
+          data={sparkVals}
           fromColor={fromColor}
           toColor={toColor}
-          max={100}
-          height={44}
+          max={sparkMax}
+          height={46}
         />
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="aurora-elevated rounded-xl px-3.5 py-3 grid grid-cols-3 gap-3.5">
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs">
               <span className="text-[var(--text-muted)]">CPU</span>
-              <span className="font-mono font-semibold text-[var(--text-primary)]">
+              <span className="font-mono font-semibold text-[var(--text-primary)] tabular">
                 {m ? `${m.cpu_pct.toFixed(1)}%` : '—'}
               </span>
             </div>
-            <ProgressBar value={m?.cpu_pct ?? 0} tone="aurora" height={5} />
+            <ProgressBar value={m?.cpu_pct ?? 0} tone="aurora" height={4} />
           </div>
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs">
               <span className="text-[var(--text-muted)]">RAM</span>
-              <span className="font-mono font-semibold text-[var(--text-primary)]">
+              <span className="font-mono font-semibold text-[var(--text-primary)] tabular">
                 {m ? `${m.ram_pct.toFixed(1)}%` : '—'}
               </span>
             </div>
-            <ProgressBar value={m?.ram_pct ?? 0} tone="cyan" height={5} />
+            <ProgressBar value={m?.ram_pct ?? 0} tone="cyan" height={4} />
           </div>
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs">
               <span className="text-[var(--text-muted)]">Disk</span>
-              <span className="font-mono font-semibold text-[var(--text-primary)]">
+              <span className="font-mono font-semibold text-[var(--text-primary)] tabular">
                 {m ? `${m.disk_used_pct.toFixed(1)}%` : '—'}
               </span>
             </div>
-            <ProgressBar value={m?.disk_used_pct ?? 0} tone="emerald" height={5} />
+            <ProgressBar value={m?.disk_used_pct ?? 0} tone="platinum" height={4} />
           </div>
         </div>
       </div>
@@ -530,7 +557,7 @@ const PulseNodeCard: React.FC<{
 
         <span
           className={`inline-flex items-center gap-1.5 whitespace-nowrap ${
-            fo && !fo.idle_safe ? 'text-amber-400' : 'text-emerald-400'
+            fo && !fo.idle_safe ? 'text-amber-400' : 'text-sky-300'
           }`}
         >
           <ShieldCheck className="h-3.5 w-3.5" />

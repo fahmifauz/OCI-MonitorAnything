@@ -14,7 +14,7 @@ interface StorageViewProps {
 }
 
 const RANGES = ['15m', '1h', '6h', '24h', '7d', '30d'] as const
-const IO_COLORS = ['#38bdf8', '#cbd5e1', '#2dd4bf', '#f59e0b']
+const IO_COLORS = ['#38bdf8', '#cbd5e1', '#22d3ee', '#f59e0b']
 
 function alignNearest(
   baseTs: number[],
@@ -177,10 +177,10 @@ export const StorageView: React.FC<StorageViewProps> = ({
           <button
             key={r}
             onClick={() => setRange(r)}
-            className={`px-2 py-1 rounded-md text-[11px] font-mono cursor-pointer ${
+            className={`px-2 py-1 rounded-md text-[11px] font-mono cursor-pointer transition-colors ${
               range === r
-                ? 'aurora-btn-primary'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                ? 'seg-active'
+                : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             {r}
@@ -234,39 +234,39 @@ export const StorageView: React.FC<StorageViewProps> = ({
 
       {isCompare ? (
         <>
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="aurora-card rounded-2xl p-4">
+          <section className="aurora-card rounded-2xl grid grid-cols-2 lg:grid-cols-4 overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-r lg:border-b-0 border-[var(--border-subtle)]">
               <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                 {L('Total Capacity', 'Total Kapasitas')}
               </div>
-              <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1">
+              <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1 tabular">
                 {fmtBytes(fleetTotal, 0)}
               </div>
             </div>
-            <div className="aurora-card rounded-2xl p-4">
+            <div className="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
               <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                 {L('Used Space', 'Terpakai')}
               </div>
-              <div className="text-xl font-bold font-mono text-cyan-400 mt-1">
+              <div className="text-xl font-bold font-mono text-sky-400 mt-1 tabular">
                 {fmtBytes(fleetUsed)}{' '}
                 <span className="text-xs font-normal text-[var(--text-muted)]">
                   ({fleetPct.toFixed(1)}%)
                 </span>
               </div>
             </div>
-            <div className="aurora-card rounded-2xl p-4">
+            <div className="p-4 sm:p-5 border-r border-[var(--border-subtle)]">
               <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                 {L('Available Space', 'Ruang Tersedia')}
               </div>
-              <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
+              <div className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1 tabular">
                 {fmtBytes(fleetFree, 0)}
               </div>
             </div>
-            <div className="aurora-card rounded-2xl p-4">
+            <div className="p-4 sm:p-5">
               <div className="text-[10.5px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                 {L('Total Disk I/O', 'Total Disk I/O')}
               </div>
-              <div className="text-xl font-bold font-mono text-sky-300 mt-1">
+              <div className="text-xl font-bold font-mono text-sky-300 mt-1 tabular">
                 {fmtDiskRate(fleetIO)}
               </div>
             </div>
@@ -309,7 +309,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
                       </span>
                       <span
                         className={
-                          pct > 80 ? 'text-amber-400 font-semibold' : 'text-emerald-400 font-semibold'
+                          pct > 80 ? 'text-amber-400 font-semibold' : 'text-sky-300 font-semibold'
                         }
                       >
                         {pct.toFixed(1)}% {L('used', 'terpakai')}
@@ -317,8 +317,8 @@ export const StorageView: React.FC<StorageViewProps> = ({
                     </div>
                     <ProgressBar
                       value={pct}
-                      tone={pct > 85 ? 'rose' : pct > 75 ? 'amber' : 'emerald'}
-                      height={6}
+                      tone={pct > 85 ? 'rose' : pct > 75 ? 'amber' : 'aurora'}
+                      height={5}
                     />
                   </div>
 
@@ -372,7 +372,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
                 </div>
                 <span
                   className={`text-xs font-mono font-semibold ${
-                    diskPct > 80 ? 'text-amber-400' : 'text-emerald-400'
+                    diskPct > 80 ? 'text-amber-400' : 'text-sky-300'
                   }`}
                 >
                   {fmtBytes(diskUsed)} / {fmtBytes(diskTotal, 0)} ({diskPct.toFixed(1)}%)
@@ -381,14 +381,14 @@ export const StorageView: React.FC<StorageViewProps> = ({
 
               <ProgressBar
                 value={diskPct}
-                tone={diskPct > 85 ? 'rose' : diskPct > 75 ? 'amber' : 'emerald'}
-                height={7}
+                tone={diskPct > 85 ? 'rose' : diskPct > 75 ? 'amber' : 'aurora'}
+                height={6}
               />
 
               <div className="grid grid-cols-3 gap-3 text-xs font-mono pt-1">
                 <div>
                   <span className="text-[var(--text-muted)]">{L('Available:', 'Tersedia:')} </span>
-                  <strong className="text-emerald-400">{fmtBytes(diskFree)}</strong>
+                  <strong className="text-[var(--text-primary)]">{fmtBytes(diskFree)}</strong>
                 </div>
                 <div>
                   <span className="text-[var(--text-muted)]">I/O: </span>
@@ -441,7 +441,7 @@ export const StorageView: React.FC<StorageViewProps> = ({
               </div>
 
               {vacuumMsg && (
-                <div className="rounded-xl p-3 text-xs font-mono aurora-elevated text-emerald-400 whitespace-pre-wrap">
+                <div className="rounded-xl p-3 text-xs font-mono aurora-elevated text-sky-300 whitespace-pre-wrap">
                   {vacuumMsg}
                 </div>
               )}

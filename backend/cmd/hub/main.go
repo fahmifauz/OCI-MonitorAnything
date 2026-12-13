@@ -274,11 +274,23 @@ func (h *Hub) startDemoTicker(ctx context.Context, metas []protocol.NodeMeta) {
 		h.interconnect = demo.Interconnect(metas)
 		h.liveMu.Unlock()
 	}
-	updateDemo(0)
+	// Pre-seed 24 sparkline samples so demo mode immediately renders fluid live waves
+	h.liveMu.Lock()
+	for t := 0; t < 24; t++ {
+		for i, meta := range metas {
+			m, _, _, _ := demo.BuildLiveSample(meta, i, t)
+			c := h.ensureCacheLocked(meta.ID)
+			c.SparkCPU = appendRing(c.SparkCPU, m.CPUPct, 40)
+			c.SparkRAM = appendRing(c.SparkRAM, m.RAMPct, 40)
+			c.SparkNet = appendRing(c.SparkNet, 1.6, 40)
+		}
+	}
+	h.liveMu.Unlock()
+	updateDemo(24)
 	go func() {
 		t := time.NewTicker(4 * time.Second)
 		defer t.Stop()
-		tick := 1
+		tick := 25
 		for {
 			select {
 			case <-ctx.Done():

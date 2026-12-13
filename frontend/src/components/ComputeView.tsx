@@ -30,8 +30,8 @@ interface ComputeViewProps {
 }
 
 const RANGES = ['15m', '1h', '6h', '24h', '7d', '30d'] as const
-const CPU_COLORS = ['#38bdf8', '#cbd5e1', '#2dd4bf', '#f59e0b']
-const RAM_COLORS = ['#22d3ee', '#94a3b8', '#34d399', '#f59e0b']
+const CPU_COLORS = ['#38bdf8', '#cbd5e1', '#22d3ee', '#f59e0b']
+const RAM_COLORS = ['#38bdf8', '#94a3b8', '#7dd3fc', '#f59e0b']
 
 function alignNearest(
   baseTs: number[],
@@ -217,10 +217,10 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
           <button
             key={r}
             onClick={() => setRange(r)}
-            className={`px-2 py-1 rounded-md text-[11px] font-mono cursor-pointer ${
+            className={`px-2 py-1 rounded-md text-[11px] font-mono cursor-pointer transition-colors ${
               range === r
-                ? 'aurora-btn-primary'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                ? 'seg-active'
+                : 'border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             {r}
@@ -277,7 +277,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`h-2 w-2 rounded-full shrink-0 ${
-                          n.status === 'online' ? 'bg-emerald-400' : 'bg-rose-500'
+                          n.status === 'online' ? 'dot-live' : 'bg-rose-500'
                         }`}
                       />
                       <h3 className="text-base font-bold font-mono text-[var(--text-primary)]">
@@ -293,10 +293,10 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="aurora-elevated rounded-xl p-3.5 grid grid-cols-3 gap-4">
                     <div className="space-y-2">
                       <div>
-                        <div className="text-xl sm:text-2xl font-bold font-mono text-cyan-400 leading-none">
+                        <div className="text-xl sm:text-2xl font-bold font-mono text-sky-400 leading-none tabular">
                           {nm ? `${nm.cpu_pct.toFixed(1)}%` : '—'}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1.5">
@@ -308,7 +308,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
 
                     <div className="space-y-2">
                       <div>
-                        <div className="text-xl sm:text-2xl font-bold font-mono text-sky-300 leading-none">
+                        <div className="text-xl sm:text-2xl font-bold font-mono text-[var(--text-primary)] leading-none tabular">
                           {nm ? `${nm.ram_pct.toFixed(1)}%` : '—'}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1.5 truncate">
@@ -320,14 +320,14 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
 
                     <div className="space-y-2">
                       <div>
-                        <div className="text-xl sm:text-2xl font-bold font-mono text-[var(--text-primary)] leading-none">
+                        <div className="text-xl sm:text-2xl font-bold font-mono text-[var(--text-secondary)] leading-none tabular">
                           {nm ? nm.load1.toFixed(2) : '—'}
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-1.5 truncate">
                           {L('Load · Up', 'Beban · Aktif')} {fmtUptime(nm?.uptime_sec)}
                         </div>
                       </div>
-                      <ProgressBar value={loadPct} tone="emerald" height={4} />
+                      <ProgressBar value={loadPct} tone="platinum" height={4} />
                     </div>
                   </div>
                 </div>
@@ -468,7 +468,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                     >
                       {activeNode.public_ip}
                       {copiedIP === activeNode.public_ip ? (
-                        <Check className="h-3 w-3 text-emerald-400" />
+                        <Check className="h-3 w-3 text-sky-400" />
                       ) : (
                         <Copy className="h-3 w-3 opacity-70" />
                       )}
@@ -492,7 +492,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                   sub={`${activeNode.kernel || 'linux'} · ${activeNode.arch}`}
                 />
                 <TelemetryTile
-                  icon={<Clock className="h-3.5 w-3.5 text-emerald-400" />}
+                  icon={<Clock className="h-3.5 w-3.5 text-sky-400" />}
                   label={L('Uptime', 'Waktu Aktif')}
                   value={fmtUptime(m?.uptime_sec)}
                   sub={
@@ -522,7 +522,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                   }
                 />
                 <TelemetryTile
-                  icon={<Network className="h-3.5 w-3.5 text-emerald-400" />}
+                  icon={<Network className="h-3.5 w-3.5 text-sky-400" />}
                   label={L('Network', 'Jaringan')}
                   value={m ? fmtBitrate(m.net_rx_bps + m.net_tx_bps) : '—'}
                   sub={m ? `↓ ${fmtBitrate(m.net_rx_bps)} · ↑ ${fmtBitrate(m.net_tx_bps)}` : 'VNIC'}
@@ -553,7 +553,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                 subtitle={`${activeNode.cpu_cores} OCPU (${activeNode.cpu_model || activeNode.arch})`}
                 timestamps={singleChart.ts}
                 series={[
-                  { key: 'load1', label: '1m', color: '#10b981', values: singleChart.load1, format: (v) => v.toFixed(2) },
+                  { key: 'load1', label: '1m', color: '#cbd5e1', values: singleChart.load1, format: (v) => v.toFixed(2) },
                   { key: 'load5', label: '5m', color: '#38bdf8', values: singleChart.load5, format: (v) => v.toFixed(2) },
                 ]}
               />
@@ -586,7 +586,7 @@ export const ComputeView: React.FC<ComputeViewProps> = ({
                     <span className="text-[var(--text-muted)]">
                       {L('Available RAM', 'RAM Tersedia')}
                     </span>
-                    <span className="text-emerald-400">{m ? fmtBytes(m.ram_avail) : '—'}</span>
+                    <span className="text-[var(--text-primary)]">{m ? fmtBytes(m.ram_avail) : '—'}</span>
                   </div>
                   <div className="space-y-1">
                     <div className="flex justify-between">

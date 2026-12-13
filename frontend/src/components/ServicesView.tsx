@@ -160,31 +160,31 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
         />
       )}
 
-      {/* Service Fleet KPI Strip + Status Filter */}
+      {/* Service Fleet Machined KPI Strip + Status Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3 flex-1">
-          <div className="aurora-card rounded-2xl p-3 sm:p-3.5">
+        <div className="aurora-card rounded-2xl grid grid-cols-3 divide-x divide-[var(--border-subtle)] flex-1 overflow-hidden">
+          <div className="p-3 sm:p-3.5">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               {L('Active Services', 'Layanan Aktif')}
             </div>
-            <div className="text-base sm:text-lg font-bold font-mono text-emerald-400 mt-0.5">
+            <div className="text-base sm:text-lg font-bold font-mono text-[var(--text-primary)] mt-0.5 tabular">
               {activeCount}/{services.length}
             </div>
           </div>
-          <div className="aurora-card rounded-2xl p-3 sm:p-3.5">
+          <div className="p-3 sm:p-3.5">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               {L('Service Memory', 'Memori Layanan')}
             </div>
-            <div className="text-base sm:text-lg font-bold font-mono text-cyan-400 mt-0.5">
+            <div className="text-base sm:text-lg font-bold font-mono text-sky-400 mt-0.5 tabular">
               {fmtBytes(totalSvcRam)}
             </div>
           </div>
-          <div className="aurora-card rounded-2xl p-3 sm:p-3.5">
+          <div className="p-3 sm:p-3.5">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               {L('Issues', 'Bermasalah')}
             </div>
             <div
-              className={`text-base sm:text-lg font-bold font-mono mt-0.5 ${
+              className={`text-base sm:text-lg font-bold font-mono mt-0.5 tabular ${
                 issueCount > 0 ? 'text-rose-400' : 'text-[var(--text-primary)]'
               }`}
             >
@@ -218,7 +218,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
         <div
           className={`rounded-xl px-4 py-2.5 text-xs font-mono flex items-center justify-between border ${
             toast.ok
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              ? 'bg-sky-400/10 border-sky-400/25 text-sky-300'
               : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
           }`}
         >
@@ -255,7 +255,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     {up ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
                     ) : (
                       <XCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
                     )}
@@ -363,7 +363,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                 onClick={() => setAutoTail((v) => !v)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-mono inline-flex items-center gap-1 border cursor-pointer ${
                   autoTail
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                    ? 'seg-active'
                     : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
                 }`}
               >

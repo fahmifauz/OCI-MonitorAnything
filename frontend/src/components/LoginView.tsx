@@ -31,21 +31,35 @@ export const LoginView: React.FC<{
   }
 
   return (
-    <div className="min-h-screen aurora-canvas flex items-center justify-center px-5 py-10">
-      <div className="w-full max-w-[390px] space-y-5">
-        <div className="flex items-center gap-3.5 px-0.5">
-          <BrandMark size={44} />
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] leading-tight truncate">
+    <div className="min-h-screen aurora-canvas flex items-center justify-center px-5 py-10 relative overflow-hidden">
+      {/* Subtle studio radial halo behind the centerpiece */}
+      <div
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] rounded-full opacity-55"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(56,189,248,0.11) 0%, rgba(226,232,240,0.04) 36%, transparent 70%)',
+        }}
+      />
+
+      <div className="relative z-10 w-full max-w-[396px] space-y-6">
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="p-1.5 rounded-2xl aurora-elevated shadow-[0_12px_32px_-12px_rgba(56,189,248,0.35)]">
+            <BrandMark size={48} />
+          </div>
+          <div className="space-y-1">
+            <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-sky-400 font-semibold">
+              {L('Oracle Cloud Control Plane', 'Panel Kontrol Oracle Cloud')}
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] leading-tight">
               {appName}
             </h1>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              {L('Sign in to Oracle Cloud Control Plane', 'Masuk ke Panel Kontrol Oracle Cloud')}
+            <p className="text-xs text-[var(--text-muted)]">
+              {L('Always Free FinOps · Telemetry · Fleet Operations', 'FinOps Always Free · Telemetri · Operasi Armada')}
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="aurora-card rounded-2xl p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="luxury-hero rounded-2xl p-6 sm:p-7 space-y-4">
           {demoMode && (
             <div className="rounded-xl px-3 py-2 text-xs font-mono bg-amber-500/10 border border-amber-500/25 text-amber-300">
               {L('Demo mode active — credentials: admin / demo', 'Mode demo aktif — login: admin / demo')}
@@ -117,8 +131,8 @@ export const LoginView: React.FC<{
           </button>
         </form>
 
-        <div className="flex items-center gap-1.5 px-1 text-[11px] font-mono text-[var(--text-muted)]">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+        <div className="flex items-center justify-center gap-1.5 px-1 text-[11px] font-mono text-[var(--text-muted)]">
+          <ShieldCheck className="h-3.5 w-3.5 text-sky-400 shrink-0" />
           <span>{L('Encrypted Session · Rate-Limited', 'Sesi Terenkripsi · Pembatasan Akses Aktif')}</span>
         </div>
       </div>
