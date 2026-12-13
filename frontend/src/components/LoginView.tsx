@@ -144,7 +144,7 @@ export const LoginView: React.FC<{
               rel="noreferrer"
               className="text-[var(--text-secondary)] hover:text-sky-400 transition-colors"
             >
-              Whxxyu
+              whxxyu
             </a>
           </div>
         </div>

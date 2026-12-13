@@ -159,7 +159,7 @@ func minSSLDays(probes []protocol.ProbeView) int {
 
 func richTimeFooter() string {
 	now := NowLocal()
-	return fmt.Sprintf(`<footer>Powered by <a href="https://github.com/whxxyu/OCI-MonitorAnything">Whxxyu</a> · <tg-time unix="%d" format="wDT">%s</tg-time></footer>`,
+	return fmt.Sprintf(`<footer>Powered by <a href="https://github.com/whxxyu/OCI-MonitorAnything">whxxyu</a> · <tg-time unix="%d" format="wDT">%s</tg-time></footer>`,
 		now.Unix(), FormatDateTime(now, ", "))
 }
 
