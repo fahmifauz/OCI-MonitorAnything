@@ -202,6 +202,11 @@ func (s *Store) SetSetting(key, value string) error {
 	return err
 }
 
+func (s *Store) DeleteSetting(key string) error {
+	_, err := s.db.Exec(`DELETE FROM settings WHERE key=?`, key)
+	return err
+}
+
 func (s *Store) SeedDefaultProbes(defaults []protocol.ProbeConfig) error {
 	var count int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM probes`).Scan(&count); err != nil {

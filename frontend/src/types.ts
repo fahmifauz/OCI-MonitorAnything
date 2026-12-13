@@ -129,6 +129,7 @@ export interface FinOpsSnapshot {
   ts: number;
   region: string;
   account: string;
+  account_source?: string;
   currency: string;
   cost_yesterday: number;
   cost_mtd: number;

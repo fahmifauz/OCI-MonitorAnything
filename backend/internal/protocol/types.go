@@ -150,6 +150,7 @@ type FinOpsSnapshot struct {
 	TS             int64           `json:"ts"`
 	Region         string          `json:"region"`
 	Account        string          `json:"account"`
+	AccountSource  string          `json:"account_source,omitempty"` // "manual" | "limits-api" | "auto-capacity" | "auto-regions" | "auto-spend" | "auto-default"
 	Currency       string          `json:"currency"`
 	CostYesterday  float64         `json:"cost_yesterday"`
 	CostMTD        float64         `json:"cost_mtd"`

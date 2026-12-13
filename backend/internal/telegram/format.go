@@ -896,9 +896,13 @@ func FormatFinOps(snap FleetSnapshot) string {
 		if fc == "" {
 			fc = curr
 		}
+		acctLabel := "PAYG"
+		if strings.EqualFold(fo.Account, "free") {
+			acctLabel = "Free Tier"
+		}
 		sb.WriteString(fmt.Sprintf(
 			`<tr><td><b>%s</b><br/><i>%s</i></td><td align="right"><b>%s %.2f</b></td><td align="right"><code>%.0fC/%.0fG</code></td><td align="right"><code>%.1fG</code></td><td align="right"><code>%s</code></td></tr>`,
-			EscapeHTML(n.Meta.ID), EscapeHTML(strings.ToUpper(fo.Account)),
+			EscapeHTML(n.Meta.ID), EscapeHTML(acctLabel),
 			EscapeHTML(fc), fo.CostMTD,
 			fo.OCPUUsed, fo.RAMGBUsed, fo.EgressUsedGB, EscapeHTML(idleStr)))
 	}

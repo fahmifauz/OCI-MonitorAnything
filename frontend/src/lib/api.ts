@@ -100,6 +100,12 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) }
     ),
 
+  setNodeAccountTier: (nodeId: string, tier: 'auto' | 'free' | 'payg') =>
+    req<{ ok: boolean; node_id: string; tier: string }>(
+      `/api/nodes/${encodeURIComponent(nodeId)}/finops/account-tier`,
+      { method: 'POST', body: JSON.stringify({ tier }) }
+    ),
+
   updateSettings: (payload: { daily_digest_hour?: number; daily_digest_enabled?: boolean }) =>
     req<{ ok: boolean; daily_digest_hour: number; daily_digest_enabled: boolean }>('/api/settings', {
       method: 'POST',

@@ -56,6 +56,14 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
   const [budgetSaving, setBudgetSaving] = useState(false)
   const [budgetErr, setBudgetErr] = useState('')
 
+  // Account tier modal (Free Tier 2/12 vs PAYG 4/24)
+  const [tierModal, setTierModal] = useState<{
+    nodeId: string
+    account: string
+    source?: string
+  } | null>(null)
+  const [tierSaving, setTierSaving] = useState(false)
+
   const totalMtd = nodes.reduce((acc, n) => acc + (n.finops?.cost_mtd ?? 0), 0)
   const currency = nodes.find((n) => n.finops?.currency)?.finops?.currency || 'USD'
   const specs = calcFleetSpecs(nodes)
@@ -181,6 +189,37 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
     }
   }
 
+  const saveAccountTier = async (tier: 'auto' | 'free' | 'payg') => {
+    if (!tierModal) return
+    setTierSaving(true)
+    setToast(null)
+    try {
+      await api.setNodeAccountTier(tierModal.nodeId, tier)
+      setTierModal(null)
+      const label =
+        tier === 'auto'
+          ? L('Auto-Detect', 'Deteksi Otomatis')
+          : tier === 'free'
+          ? 'Free Tier (2 OCPU / 12 GB)'
+          : 'PAYG (4 OCPU / 24 GB)'
+      setToast({
+        ok: true,
+        msg: L(
+          `Account tier for ${tierModal.nodeId} set to ${label}.`,
+          `Tipe akun ${tierModal.nodeId} diatur ke ${label}.`
+        ),
+      })
+      await onRefreshed()
+    } catch (err) {
+      setToast({
+        ok: false,
+        msg: err instanceof Error ? err.message : L('Failed to update account tier', 'Gagal mengubah tipe akun'),
+      })
+    } finally {
+      setTierSaving(false)
+    }
+  }
+
   const dailyLabel = appConfig?.daily_digest_enabled
     ? `${String(appConfig.daily_digest_hour ?? 8).padStart(2, '0')}:00 ${appConfig.timezone || 'UTC'}`
     : L('Disabled', 'Nonaktif')
@@ -278,6 +317,13 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
             syncing={syncingId === node.id}
             onSync={() => handleSync(node.id)}
             onEditBudget={() => openBudgetModal(node)}
+            onEditTier={() =>
+              setTierModal({
+                nodeId: node.id,
+                account: node.finops?.account || 'payg',
+                source: node.finops?.account_source,
+              })
+            }
           />
         ))}
       </div>
@@ -461,6 +507,97 @@ export const FinOpsView: React.FC<FinOpsViewProps> = ({
           </form>
         </div>
       )}
+
+      {/* Account Tier Selector Modal (Free Tier 2/12 vs PAYG 4/24) */}
+      {tierModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => !tierSaving && setTierModal(null)}
+        >
+          <div
+            className="aurora-overlay rounded-2xl w-full max-w-md p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-sky-400" />
+                  {L('OCI Account Tier & Free Quota', 'Tipe Akun OCI & Kuota Gratis')}
+                </h3>
+                <p className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
+                  {tierModal.nodeId} ·{' '}
+                  {tierModal.source === 'limits-api'
+                    ? L('Verified via OCI Limits API', 'Terverifikasi via OCI Limits API')
+                    : tierModal.source === 'manual'
+                    ? L('Manual override active', 'Pengaturan manual aktif')
+                    : L('Auto-detected from tenancy signals', 'Terdeteksi otomatis dari kapasitas akun')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTierModal(null)}
+                className="text-[var(--text-muted)] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {(
+                [
+                  {
+                    id: 'auto',
+                    title: L('Auto-Detect (Recommended)', 'Deteksi Otomatis (Rekomendasi)'),
+                    desc: L(
+                      'Reads OCI Limits API (if `read limits` policy is enabled) or infers from A1 capacity & regions.',
+                      'Membaca OCI Limits API (jika policy `read limits` aktif) atau mendeteksi dari kapasitas A1 & region.'
+                    ),
+                    active: tierModal.source !== 'manual',
+                  },
+                  {
+                    id: 'free',
+                    title: 'Free Tier · 2 OCPU / 12 GB',
+                    desc: L(
+                      'Always Free standard account: 2 OCPU, 12 GB RAM, 1,500 OCPU-h & 9,000 GB-h / month.',
+                      'Akun Free Tier biasa: 2 OCPU, 12 GB RAM, batas 1,500 OCPU-jam & 9,000 GB-jam / bulan.'
+                    ),
+                    active: tierModal.source === 'manual' && tierModal.account === 'free',
+                  },
+                  {
+                    id: 'payg',
+                    title: 'PAYG · 4 OCPU / 24 GB',
+                    desc: L(
+                      'Pay As You Go upgraded account: 4 OCPU, 24 GB RAM, 3,000 OCPU-h & 18,000 GB-h / month.',
+                      'Akun PAYG: 4 OCPU, 24 GB RAM, batas 3,000 OCPU-jam & 18,000 GB-jam / bulan.'
+                    ),
+                    active: tierModal.source === 'manual' && tierModal.account === 'payg',
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={tierSaving}
+                  onClick={() => saveAccountTier(opt.id)}
+                  className={`w-full text-left rounded-xl p-3.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                    opt.active
+                      ? 'seg-active'
+                      : 'aurora-elevated hover:border-sky-400/35 text-[var(--text-primary)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                    <span>{opt.title}</span>
+                    {opt.active && <Check className="h-3.5 w-3.5 text-sky-400 shrink-0" />}
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1 leading-relaxed font-normal">
+                    {opt.desc}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -470,23 +607,38 @@ const TenancyPanel: React.FC<{
   syncing: boolean
   onSync: () => void
   onEditBudget: () => void
-}> = ({ node, syncing, onSync, onEditBudget }) => {
+  onEditTier: () => void
+}> = ({ node, syncing, onSync, onEditBudget, onEditTier }) => {
   const { L } = useI18n()
   const fo: FinOpsSnapshot | undefined = node.finops
   const curr = fo?.currency || 'USD'
   const a1Hours = fo?.sections?.find((s) => s.id === 'a1_hours')
   const [showIAMGuide, setShowIAMGuide] = useState(false)
   const needsIAM = fo ? !fo.iam_configured : false
+  const isFreeTier = (fo?.account || 'payg').toLowerCase() === 'free'
+  const tierBadge = isFreeTier ? 'FREE TIER · 2C/12G' : 'PAYG · 4C/24G'
 
   return (
     <div className="aurora-card rounded-2xl p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[var(--border-subtle)]">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-bold font-mono text-[var(--text-primary)]">{node.id}</h3>
             <span className="text-xs font-mono text-[var(--text-muted)]">
-              {fo?.region || node.region} · {(fo?.account || 'payg').toUpperCase()}
+              {fo?.region || node.region}
             </span>
+            <button
+              type="button"
+              onClick={onEditTier}
+              title={L('Click to change account tier (Free Tier 2/12 vs PAYG 4/24)', 'Klik untuk ubah tipe akun (Free Tier 2/12 vs PAYG 4/24)')}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border cursor-pointer transition-colors ${
+                isFreeTier
+                  ? 'bg-slate-400/12 border-slate-400/25 text-[var(--text-secondary)] hover:border-sky-400/40'
+                  : 'bg-sky-400/10 border-sky-400/25 text-sky-300 hover:border-sky-400/45'
+              }`}
+            >
+              {tierBadge}
+            </button>
           </div>
           <div className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
             {fo
@@ -654,8 +806,8 @@ const TenancyPanel: React.FC<{
               {L('Always Free Capacity Quotas', 'Kuota Kapasitas Always Free')}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <QuotaItem label="A1 OCPU" used={fo.ocpu_used} limit={fo.ocpu_limit || 4} unit="OCPU" />
-              <QuotaItem label="A1 RAM" used={fo.ram_gb_used} limit={fo.ram_gb_limit || 24} unit="GB" />
+              <QuotaItem label="A1 OCPU" used={fo.ocpu_used} limit={fo.ocpu_limit || (isFreeTier ? 2 : 4)} unit="OCPU" />
+              <QuotaItem label="A1 RAM" used={fo.ram_gb_used} limit={fo.ram_gb_limit || (isFreeTier ? 12 : 24)} unit="GB" />
               <QuotaItem
                 label={L('Boot Storage', 'Volume Boot')}
                 used={fo.storage_used_gb}
@@ -733,6 +885,7 @@ const IAMAutoFillCard: React.FC<{
     `Allow dynamic-group ${dgName} to read instance-family in tenancy`,
     `Allow dynamic-group ${dgName} to read volume-family in tenancy`,
     `Allow dynamic-group ${dgName} to read users in tenancy`,
+    `Allow dynamic-group ${dgName} to read limits in tenancy`,
   ].join('\n')
 
   const copyText = (key: string, text: string) => {
@@ -862,14 +1015,14 @@ const IAMAutoFillCard: React.FC<{
         </div>
 
         <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-          <span>{L('Policy Statements (6 lines):', 'Isi Policy (6 baris):')}</span>
+          <span>{L('Policy Statements (7 lines):', 'Isi Policy (7 baris):')}</span>
           <button
             type="button"
             onClick={() => copyText('pol', policyStatements)}
             className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 cursor-pointer"
           >
             {copiedKey === 'pol' ? <Check className="h-3 w-3 text-sky-400" /> : <Copy className="h-3 w-3" />}
-            {copiedKey === 'pol' ? L('Copied', 'Tersalin') : L('Copy 6 Statements', 'Salin 6 Baris')}
+            {copiedKey === 'pol' ? L('Copied', 'Tersalin') : L('Copy 7 Statements', 'Salin 7 Baris')}
           </button>
         </div>
         <pre className="p-2.5 rounded-lg bg-[#050710] text-slate-200 font-mono text-[10.5px] leading-relaxed overflow-x-auto">

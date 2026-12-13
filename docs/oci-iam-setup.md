@@ -31,7 +31,7 @@ Setup takes **2 minutes** in the Oracle Cloud Console and only needs to be done 
    *(For multiple instances in the same tenancy, list them comma-separated inside `ANY { ... }`.)*
 
 > [!TIP]
-> Open the **FinOps** tab in `OCI-MonitorAnything` Web UI and click **🔑 IAM** on any server card — it automatically detects both your `compartment.id` and `instance.id` via IMDSv2 with **1-click Copy** buttons for the Dynamic Group name, Matching Rule, Policy name, and all 6 statements!
+> Open the **FinOps** tab in `OCI-MonitorAnything` Web UI and click **🔑 IAM** on any server card — it automatically detects both your `compartment.id` and `instance.id` via IMDSv2 with **1-click Copy** buttons for the Dynamic Group name, Matching Rule, Policy name, and all 7 statements!
 > You can also print your exact OCIDs from the CLI with `oci-noc-agent --check-oci`.
 
 ---
@@ -43,7 +43,7 @@ Setup takes **2 minutes** in the Oracle Cloud Console and only needs to be done 
    ```text
    oci-monitor-anything-policy
    ```
-3. Toggle **Show manual editor** and paste these 6 statements:
+3. Toggle **Show manual editor** and paste these 7 statements:
 
 ```text
 Allow dynamic-group oci-monitor-anything-nodes to read usage-reports in tenancy
@@ -52,6 +52,7 @@ Allow dynamic-group oci-monitor-anything-nodes to read metrics in tenancy
 Allow dynamic-group oci-monitor-anything-nodes to read instance-family in tenancy
 Allow dynamic-group oci-monitor-anything-nodes to read volume-family in tenancy
 Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy
+Allow dynamic-group oci-monitor-anything-nodes to read limits in tenancy
 ```
 
 ### What each statement enables
@@ -64,6 +65,7 @@ Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy
 | `read instance-family` | Counts active Ampere A1 OCPU & RAM allocations across the tenancy. |
 | `read volume-family` | Sums Boot & Block Volume storage against the 200 GB Always Free limit. |
 | `read users` | Auto-detects your OCI Console owner email so `$0.01` budget alerts work out-of-the-box without setting `BUDGET_EMAIL`. |
+| `read limits` | Authoritatively detects **Free Tier** (`2 OCPU / 12 GB` · `1,500 OCPU-h / 9,000 GB-h`) vs **PAYG** (`4 OCPU / 24 GB` · `3,000 OCPU-h / 18,000 GB-h`) directly from OCI Compute service limits (`standard-a1-core-count`). *(Optional — if omitted, the agent automatically infers tier from A1 capacity & regions, and you can also override per server in Web UI or via `OCI_ACCOUNT_TYPE=free\|payg`.)* |
 
 ### Optional: Strict Read-Only Mode (No Auto-Budget Creation)
 

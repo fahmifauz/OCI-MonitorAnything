@@ -19,6 +19,7 @@ import (
 	"github.com/oracle/oci-go-sdk/v65/common/auth"
 	"github.com/oracle/oci-go-sdk/v65/core"
 	"github.com/oracle/oci-go-sdk/v65/identity"
+	"github.com/oracle/oci-go-sdk/v65/limits"
 	"github.com/oracle/oci-go-sdk/v65/monitoring"
 	"github.com/oracle/oci-go-sdk/v65/usageapi"
 
@@ -191,6 +192,9 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 		snap.Status = "no_iam"
 		snap.IAMConfigured = false
 		snap.Source = "no-iam"
+		// Even before IAM is wired, reflect realistic tier from IMDS shape / explicit config
+		tier, src := resolveAccountTier(c.accountType, 0, 0, 0, snap.OCPUUsed, snap.RAMGBUsed, 0, 0)
+		ApplyAccountTier(&snap, tier, src)
 		if err != nil {
 			snap.ErrorMsg = "OCI Instance Principal / IAM not configured: " + err.Error()
 		} else {
@@ -199,22 +203,16 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 		return snap
 	}
 
-	// Infer account quota tier (PAYG: 3000 OCPU-h / 18000 GB-h vs Free Tier: 1500 / 9000)
-	ocpuHourLimit := 3000.0
-	gbHourLimit := 18000.0
-	if c.accountType == "free" {
-		snap.Account = "free"
-		ocpuHourLimit = 1500.0
-		gbHourLimit = 9000.0
-	} else {
-		snap.Account = "payg"
-	}
-
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	anySuccess := false
 
-	// 1. Usage API: 30d daily cost + yesterday + MTD + A1 monthly hours
+	var rawOCPUH, rawGBH float64
+	var hasA1Hours bool
+	var limitA1OCPU, limitA1RAM int64
+	var regionCount int
+
+	// 1. Usage API: 30d daily cost + yesterday + MTD + raw A1 monthly hours
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -245,13 +243,27 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 			mu.Unlock()
 		}
 
-		// Monthly A1 compute hours (OCPU-h & GB-h)
-		if sec, err := fetchA1MonthlyHours(ctx, uClient, tenancy, ocpuHourLimit, gbHourLimit); err == nil && sec != nil {
+		// Monthly A1 compute hours (raw OCPU-h & GB-h; limits applied once account tier is resolved)
+		if ocpuH, gbH, ok, err := fetchA1MonthlyHoursRaw(ctx, uClient, tenancy); err == nil && ok {
 			mu.Lock()
 			anySuccess = true
-			snap.Sections = append(snap.Sections, *sec)
+			rawOCPUH = ocpuH
+			rawGBH = gbH
+			hasA1Hours = true
 			mu.Unlock()
 		}
+	}()
+
+	// 1b. Account Tier Signals: OCI Limits API (if permitted) + Subscribed Regions
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		limOCPU, limRAM, regCnt := detectAccountTierSignals(ctx, prov, region, tenancy)
+		mu.Lock()
+		limitA1OCPU = limOCPU
+		limitA1RAM = limRAM
+		regionCount = regCnt
+		mu.Unlock()
 	}()
 
 	// 2. Compute & Block Storage capacity across tenancy
@@ -386,6 +398,25 @@ func (c *Collector) Collect(ctx context.Context) protocol.FinOpsSnapshot {
 	}()
 
 	wg.Wait()
+
+	// Resolve Free Tier (2 OCPU / 12 GB · 1,500/9,000h) vs PAYG (4 OCPU / 24 GB · 3,000/18,000h)
+	tier, tierSource := resolveAccountTier(
+		c.accountType,
+		limitA1OCPU,
+		limitA1RAM,
+		regionCount,
+		snap.OCPUUsed,
+		snap.RAMGBUsed,
+		snap.CostMTD,
+		snap.CostYesterday,
+	)
+	_, _, ocpuHourLimit, gbHourLimit := AccountTierLimits(tier)
+	if hasA1Hours {
+		if sec := BuildA1HoursSection(rawOCPUH, rawGBH, ocpuHourLimit, gbHourLimit, time.Now().UTC()); sec != nil {
+			snap.Sections = append(snap.Sections, *sec)
+		}
+	}
+	ApplyAccountTier(&snap, tier, tierSource)
 
 	snap.IAMConfigured = anySuccess
 	if !anySuccess && len(snap.Errors) > 0 {
@@ -529,6 +560,31 @@ func (c *Collector) RunPreflightCheck(ctx context.Context) []CheckResult {
 		out = append(out, CheckResult{Name: "OCI IAM Email Detection (read users)", OK: false, Detail: "optional — set BUDGET_EMAIL explicitly if needed"})
 	}
 
+	// Account Tier detection (Free Tier 2/12 vs PAYG 4/24)
+	limOCPU, limRAM, regCnt := detectAccountTierSignals(ctx, prov, region, tenancy)
+	compID := inst.CompartmentID
+	if compID == "" {
+		compID = tenancy
+	}
+	ocpuUsed, ramUsed, _ := fetchComputeCapacity(ctx, prov, region, compID)
+	if ocpuUsed == 0 {
+		ocpuUsed = inst.ShapeConfig.OCPUs
+	}
+	if ramUsed == 0 {
+		ramUsed = inst.ShapeConfig.MemoryInGBs
+	}
+	tier, src := resolveAccountTier(c.accountType, limOCPU, limRAM, regCnt, ocpuUsed, ramUsed, 0, 0)
+	ocpuLim, ramLim, ocpuHLim, gbHLim := AccountTierLimits(tier)
+	tierName := "PAYG"
+	if tier == "free" {
+		tierName = "FREE TIER"
+	}
+	detail := fmt.Sprintf("%s (%.0f OCPU / %.0f GB · %.0f OCPU-h / %.0f GB-h) [%s]", tierName, ocpuLim, ramLim, ocpuHLim, gbHLim, src)
+	if limOCPU > 0 {
+		detail += fmt.Sprintf(" (OCI A1 limit=%d OCPU)", limOCPU)
+	}
+	out = append(out, CheckResult{Name: "OCI Account Tier (Free Tier vs PAYG)", OK: true, Detail: detail})
+
 	return out
 }
 
@@ -604,7 +660,99 @@ func fetchDailyCost30d(ctx context.Context, client usageapi.UsageapiClient, tena
 	return series, currency, round4(mtd), round4(days[yestKey]), nil
 }
 
-func fetchA1MonthlyHours(ctx context.Context, client usageapi.UsageapiClient, tenancy string, ocpuLim, gbLim float64) (*protocol.FinOpsSection, error) {
+// AccountTierLimits delegates to protocol.AccountTierLimits.
+func AccountTierLimits(tier string) (ocpuLim, ramLim, ocpuHourLim, gbHourLim float64) {
+	return protocol.AccountTierLimits(tier)
+}
+
+// ApplyAccountTier delegates to protocol.ApplyAccountTier.
+func ApplyAccountTier(snap *protocol.FinOpsSnapshot, tier, source string) {
+	protocol.ApplyAccountTier(snap, tier, source)
+}
+
+func resolveAccountTier(manualTier string, limitA1OCPU, limitA1RAM int64, regionCount int, ocpuUsed, ramUsed, costMTD, costYest float64) (string, string) {
+	m := strings.ToLower(strings.TrimSpace(manualTier))
+	if m == "free" || m == "payg" {
+		return m, "manual"
+	}
+	// 1. Authoritative OCI Limits API (requires optional `read limits in tenancy` policy)
+	if limitA1OCPU > 0 {
+		if limitA1OCPU <= 2 {
+			return "free", "limits-api"
+		}
+		return "payg", "limits-api"
+	}
+	if limitA1RAM > 0 {
+		if limitA1RAM <= 12 {
+			return "free", "limits-api"
+		}
+		return "payg", "limits-api"
+	}
+	// 2. Provisioned A1 capacity beyond Free Tier hard cap (2 OCPU / 12 GB) => strictly PAYG
+	if ocpuUsed > 2.01 || ramUsed > 12.01 {
+		return "payg", "auto-capacity"
+	}
+	// 3. Multiple subscribed regions => strictly PAYG (Free Tier allows 1 home region only)
+	if regionCount > 1 {
+		return "payg", "auto-regions"
+	}
+	// 4. Real billed spend > 0 => PAYG
+	if costMTD > 0.001 || costYest > 0.001 {
+		return "payg", "auto-spend"
+	}
+	// 5. Conservative default when running <=2 OCPU / <=12 GB on 1 region with $0 billed
+	return "free", "auto-default"
+}
+
+func detectAccountTierSignals(ctx context.Context, prov common.ConfigurationProvider, region, tenancy string) (limitA1OCPU, limitA1RAM int64, regionCount int) {
+	// A. Query OCI Limits API (non-fatal if `read limits in tenancy` is not granted)
+	if lc, err := limits.NewLimitsClientWithConfigurationProvider(prov); err == nil {
+		if region != "" {
+			lc.SetRegion(region)
+		}
+		cctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+		resp, lErr := lc.ListLimitValues(cctx, limits.ListLimitValuesRequest{
+			CompartmentId: common.String(tenancy),
+			ServiceName:   common.String("compute"),
+		})
+		cancel()
+		if lErr == nil {
+			for _, it := range resp.Items {
+				if it.Name == nil || it.Value == nil || *it.Value <= 0 {
+					continue
+				}
+				name := strings.ToLower(*it.Name)
+				if !strings.Contains(name, "standard-a1") {
+					continue
+				}
+				if strings.Contains(name, "core") && *it.Value > limitA1OCPU {
+					limitA1OCPU = *it.Value
+				}
+				if strings.Contains(name, "memory") && *it.Value > limitA1RAM {
+					limitA1RAM = *it.Value
+				}
+			}
+		}
+	}
+
+	// B. Count subscribed regions (Free Tier strictly limited to 1 home region)
+	if ic, err := identity.NewIdentityClientWithConfigurationProvider(prov); err == nil {
+		if region != "" {
+			ic.SetRegion(region)
+		}
+		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		rs, rErr := ic.ListRegionSubscriptions(cctx, identity.ListRegionSubscriptionsRequest{
+			TenancyId: common.String(tenancy),
+		})
+		cancel()
+		if rErr == nil {
+			regionCount = len(rs.Items)
+		}
+	}
+	return limitA1OCPU, limitA1RAM, regionCount
+}
+
+func fetchA1MonthlyHoursRaw(ctx context.Context, client usageapi.UsageapiClient, tenancy string) (ocpuH, gbH float64, ok bool, err error) {
 	now := time.Now().UTC()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
@@ -626,10 +774,9 @@ func fetchA1MonthlyHours(ctx context.Context, client usageapi.UsageapiClient, te
 		},
 	})
 	if err != nil {
-		return nil, err
+		return 0, 0, false, err
 	}
 
-	var ocpuH, gbH float64
 	for _, it := range resp.Items {
 		if it.SkuName == nil || it.ComputedQuantity == nil {
 			continue
@@ -646,10 +793,17 @@ func fetchA1MonthlyHours(ctx context.Context, client usageapi.UsageapiClient, te
 		}
 	}
 	if ocpuH == 0 && gbH == 0 {
-		return nil, nil
+		return 0, 0, false, nil
 	}
+	return ocpuH, gbH, true, nil
+}
 
-	// Project to end of month based on elapsed UTC days
+// BuildA1HoursSection formats monthly A1 compute hours with projected burn-rate against tier free limits.
+func BuildA1HoursSection(ocpuH, gbH, ocpuLim, gbLim float64, now time.Time) *protocol.FinOpsSection {
+	if ocpuH == 0 && gbH == 0 {
+		return nil
+	}
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	nextMonth := monthStart.AddDate(0, 1, 0)
 	daysInMonth := nextMonth.Sub(monthStart).Hours() / 24.0
 	elapsedDays := now.Sub(monthStart).Hours() / 24.0
@@ -684,7 +838,7 @@ func fetchA1MonthlyHours(ctx context.Context, client usageapi.UsageapiClient, te
 				Values: map[string]interface{}{"used": math.Round(gbH), "projected": math.Round(projGB), "limit": gbLim},
 			},
 		},
-	}, nil
+	}
 }
 
 func fetchComputeCapacity(ctx context.Context, prov common.ConfigurationProvider, region, compartmentID string) (float64, float64, error) {

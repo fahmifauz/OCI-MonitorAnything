@@ -99,12 +99,14 @@ Guide the user to create these two resources once per OCI tenancy (exact details
    Allow dynamic-group oci-monitor-anything-nodes to read instance-family in tenancy
    Allow dynamic-group oci-monitor-anything-nodes to read volume-family in tenancy
    Allow dynamic-group oci-monitor-anything-nodes to read users in tenancy
+   Allow dynamic-group oci-monitor-anything-nodes to read limits in tenancy
    ```
-3. **Verify IAM & Auto-Budget immediately from CLI:**
+   *(The 7th statement `read limits in tenancy` enables authoritative **Free Tier (`2 OCPU / 12 GB`) vs PAYG (`4 OCPU / 24 GB`)** detection via OCI Limits API; if omitted, the agent automatically infers tier from A1 capacity & regions and users can also toggle per server in Web UI or via `OCI_ACCOUNT_TYPE=free|payg`.)*
+3. **Verify IAM, Account Tier & Auto-Budget immediately from CLI:**
    ```bash
    oci-noc-agent --check-oci
    ```
-   All 7 checks must report `[PASS]`.
+   All 8 checks must report `[PASS]`.
 4. **Manually create or update OCI Budget Guard from CLI (optional):**
    ```bash
    oci-noc-agent --setup-budget --amount 0.01                  # Auto-detects OCI Console email

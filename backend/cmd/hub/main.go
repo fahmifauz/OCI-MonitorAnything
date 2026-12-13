@@ -921,6 +921,7 @@ func (h *Hub) buildOverview() map[string]interface{} {
 		}
 		fo := finopsMap[n.ID]
 		if fo != nil {
+			h.applyNodeAccountTierOverride(n.ID, fo)
 			totalCostMTD += fo.CostMTD
 			if !foundCurrency && fo.Currency != "" {
 				currency = fo.Currency
@@ -1078,11 +1079,26 @@ func (h *Hub) handleSSE(w http.ResponseWriter, r *http.Request, user string) {
 	}
 }
 
+func (h *Hub) applyNodeAccountTierOverride(nodeID string, fo *protocol.FinOpsSnapshot) {
+	if fo == nil {
+		return
+	}
+	if v, ok := h.store.GetSetting("node_account_tier:" + nodeID); ok {
+		t := strings.ToLower(strings.TrimSpace(v))
+		if t == "free" || t == "payg" {
+			protocol.ApplyAccountTier(fo, t, "manual")
+		}
+	}
+}
+
 func (h *Hub) handleFinOps(w http.ResponseWriter, r *http.Request, user string) {
 	m, err := h.store.ListFinOps()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
+	}
+	for id, fo := range m {
+		h.applyNodeAccountTierOverride(id, fo)
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"snapshots": m})
 }
@@ -1211,6 +1227,36 @@ func (h *Hub) handleNodeSubroutes(w http.ResponseWriter, r *http.Request, user s
 				return
 			}
 			writeJSON(w, http.StatusOK, res)
+
+		case "account-tier":
+			var body struct {
+				Tier string `json:"tier"` // "auto" | "free" | "payg"
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid payload"})
+				return
+			}
+			t := strings.ToLower(strings.TrimSpace(body.Tier))
+			key := "node_account_tier:" + nodeID
+			switch t {
+			case "auto", "":
+				if err := h.store.DeleteSetting(key); err != nil {
+					writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+					return
+				}
+				t = "auto"
+			case "free", "payg":
+				if err := h.store.SetSetting(key, t); err != nil {
+					writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+					return
+				}
+			default:
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "tier must be auto, free, or payg"})
+				return
+			}
+			_ = h.store.InsertAudit(user, ip, "finops.account_tier", nodeID, "ok", "tier="+t)
+			h.broadcastOverview()
+			writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "node_id": nodeID, "tier": t})
 
 		default:
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown finops action"})
