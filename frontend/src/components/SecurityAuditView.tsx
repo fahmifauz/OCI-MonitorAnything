@@ -45,6 +45,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
   const sec = secNode?.live?.security
 
   const [alertFilter, setAlertFilter] = useState<'active' | 'resolved' | 'all'>('active')
+  const [confirmClear, setConfirmClear] = useState(false)
   const [clearingResolved, setClearingResolved] = useState(false)
   const [audit, setAudit] = useState<AuditRecord[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
@@ -77,6 +78,7 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
     setClearingResolved(true)
     try {
       await api.clearResolvedAlerts()
+      setConfirmClear(false)
       onUpdated()
       loadAudit()
     } finally {
@@ -201,15 +203,15 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
               ))}
             </div>
 
-            {resolvedCount > 0 && (
+            {resolvedCount > 0 && alertFilter !== 'active' && (
               <button
-                onClick={handleClearResolved}
+                onClick={() => setConfirmClear(true)}
                 disabled={clearingResolved}
                 title={L('Clear resolved alert history', 'Bersihkan riwayat peringatan yang sudah teratasi')}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-mono aurora-elevated text-[var(--text-muted)] hover:text-rose-400 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <Trash2 className="h-3 w-3" />
-                {clearingResolved ? L('Clearing...', 'Menghapus...') : L('Clear', 'Bersihkan')}
+                {L('Clear', 'Bersihkan')}
               </button>
             )}
           </div>
@@ -481,6 +483,46 @@ export const SecurityAuditView: React.FC<SecurityAuditViewProps> = ({
           </table>
         </div>
       </section>
+      {/* Clear Resolved Alerts Confirmation Modal */}
+      {confirmClear && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => !clearingResolved && setConfirmClear(false)}
+        >
+          <div
+            className="aurora-overlay rounded-2xl w-full max-w-sm p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h4 className="text-sm font-bold text-[var(--text-primary)]">
+                {L('Clear Resolved Alert History?', 'Bersihkan Riwayat Peringatan?')}
+              </h4>
+              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                {L(
+                  `This will permanently delete ${resolvedCount} resolved alert record${resolvedCount > 1 ? 's' : ''}. Active alerts are not affected.`,
+                  `Tindakan ini akan menghapus permanen ${resolvedCount} riwayat peringatan yang sudah teratasi. Peringatan aktif tidak terpengaruh.`
+                )}
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmClear(false)}
+                disabled={clearingResolved}
+                className="px-3.5 py-2 rounded-xl text-xs aurora-elevated text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
+              >
+                {L('Cancel', 'Batal')}
+              </button>
+              <button
+                onClick={handleClearResolved}
+                disabled={clearingResolved}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-500 hover:bg-rose-400 text-white cursor-pointer disabled:opacity-50"
+              >
+                {clearingResolved ? L('Clearing...', 'Menghapus...') : L('Clear History', 'Hapus Riwayat')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
