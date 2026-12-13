@@ -593,6 +593,17 @@ const AppShell: React.FC<{
                   {L('Sign Out', 'Keluar')}
                 </button>
               </div>
+              <div className="pt-1 text-center text-[10px] font-mono text-[var(--text-muted)]/80">
+                Powered by{' '}
+                <a
+                  href="https://github.com/whxxyu/OCI-MonitorAnything"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--text-secondary)] hover:text-sky-400 transition-colors"
+                >
+                  Whxxyu
+                </a>
+              </div>
             </div>
           </aside>
         </div>
@@ -772,7 +783,15 @@ const AppShell: React.FC<{
 
         <footer className="hidden lg:flex max-w-[1360px] w-full mx-auto px-6 py-3.5 border-t border-[var(--border-subtle)] items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
           <span>
-            {appName} · {L('Oracle Cloud Control Plane', 'Panel Kontrol Oracle Cloud')}
+            {appName} · {L('Oracle Cloud Control Plane', 'Panel Kontrol Oracle Cloud')} · Powered by{' '}
+            <a
+              href="https://github.com/whxxyu/OCI-MonitorAnything"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[var(--text-secondary)] hover:text-sky-400 transition-colors"
+            >
+              Whxxyu
+            </a>
           </span>
           <button
             onClick={() => setCmdOpen(true)}

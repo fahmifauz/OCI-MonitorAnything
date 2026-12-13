@@ -158,10 +158,9 @@ func minSSLDays(probes []protocol.ProbeView) int {
 }
 
 func richTimeFooter() string {
-	c := GetConfig()
 	now := NowLocal()
-	return fmt.Sprintf(`<footer>%s · <tg-time unix="%d" format="wDT">%s</tg-time></footer>`,
-		EscapeHTML(c.AppName), now.Unix(), FormatDateTime(now, ", "))
+	return fmt.Sprintf(`<footer>Powered by <a href="https://github.com/whxxyu/OCI-MonitorAnything">Whxxyu</a> · <tg-time unix="%d" format="wDT">%s</tg-time></footer>`,
+		now.Unix(), FormatDateTime(now, ", "))
 }
 
 func copyIPButtonsHTML(nodes []NodeState) string {

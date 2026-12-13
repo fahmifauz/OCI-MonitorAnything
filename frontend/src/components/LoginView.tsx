@@ -131,9 +131,22 @@ export const LoginView: React.FC<{
           </button>
         </form>
 
-        <div className="flex items-center justify-center gap-1.5 px-1 text-[11px] font-mono text-[var(--text-muted)]">
-          <ShieldCheck className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-          <span>{L('Encrypted Session · Rate-Limited', 'Sesi Terenkripsi · Pembatasan Akses Aktif')}</span>
+        <div className="space-y-1.5 text-center">
+          <div className="flex items-center justify-center gap-1.5 px-1 text-[11px] font-mono text-[var(--text-muted)]">
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+            <span>{L('Encrypted Session · Rate-Limited', 'Sesi Terenkripsi · Pembatasan Akses Aktif')}</span>
+          </div>
+          <div className="text-[10.5px] font-mono text-[var(--text-muted)]/80">
+            Powered by{' '}
+            <a
+              href="https://github.com/whxxyu/OCI-MonitorAnything"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[var(--text-secondary)] hover:text-sky-400 transition-colors"
+            >
+              Whxxyu
+            </a>
+          </div>
         </div>
       </div>
     </div>
