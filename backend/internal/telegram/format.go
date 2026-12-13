@@ -360,12 +360,41 @@ func RunbooksKeyboard(nodes []NodeState) *InlineKeyboardMarkup {
 		}
 	}
 
+	enBtn := InlineKeyboardButton{Text: "🇬🇧 English", CallbackData: "lang:en:ops"}
+	idBtn := InlineKeyboardButton{Text: "🇮🇩 Indonesia", CallbackData: "lang:id:ops"}
+	if IsID() {
+		idBtn.Style = "primary"
+	} else {
+		enBtn.Style = "primary"
+	}
+	rows = append(rows, []InlineKeyboardButton{enBtn, idBtn})
+
 	lastRow := []InlineKeyboardButton{{Text: L("◀️ Overview", "◀️ Ringkasan"), CallbackData: "v:overview"}}
 	if ma := miniAppButton("📱 Mini App", false); ma != nil {
 		lastRow = append(lastRow, *ma)
 	}
 	rows = append(rows, lastRow)
 	return &InlineKeyboardMarkup{InlineKeyboard: rows}
+}
+
+func LanguageKeyboard() *InlineKeyboardMarkup {
+	enBtn := InlineKeyboardButton{Text: "🇬🇧 English", CallbackData: "lang:en:picker"}
+	idBtn := InlineKeyboardButton{Text: "🇮🇩 Bahasa Indonesia", CallbackData: "lang:id:picker"}
+	if IsID() {
+		idBtn.Style = "primary"
+	} else {
+		enBtn.Style = "primary"
+	}
+	row2 := []InlineKeyboardButton{{Text: L("◀️ Overview", "◀️ Ringkasan"), CallbackData: "v:overview"}}
+	if ma := miniAppButton("📱 Mini App", true); ma != nil {
+		row2 = append(row2, *ma)
+	}
+	return &InlineKeyboardMarkup{
+		InlineKeyboard: [][]InlineKeyboardButton{
+			{enBtn, idBtn},
+			row2,
+		},
+	}
 }
 
 func ConfirmOpKeyboard(op, nodeID string) *InlineKeyboardMarkup {
@@ -1245,11 +1274,30 @@ func FormatRunbooks(snap FleetSnapshot, lastOutput string) string {
 	sb.WriteString(fmt.Sprintf(`<tr><td><b>🌐 %s</b></td><td>%s</td></tr>`, L("Check SSL", "Uji Web & SSL"), L("Probe all HTTPS endpoints and TLS expiry immediately", "Menguji seluruh endpoint HTTPS dan masa berlaku SSL")))
 	sb.WriteString(fmt.Sprintf(`<tr><td><b>🔁 %s</b></td><td>%s</td></tr>`, L("Reload Nginx", "Muat Ulang Nginx"), L("Validate Nginx config and reload without downtime", "Memeriksa konfigurasi dan memuat ulang Nginx tanpa jeda layanan")))
 	sb.WriteString(fmt.Sprintf(`<tr><td><b>🧹 %s</b></td><td>%s</td></tr>`, L("Clean Logs", "Bersihkan Log"), L("Vacuum systemd journal logs to 200 MB to keep disk clean", "Memangkas log sistem melebihi 200 MB agar kapasitas disk tetap lega")))
+	sb.WriteString(fmt.Sprintf(`<tr><td><b>🌐 %s</b></td><td>%s</td></tr>`, L("Language (EN/ID)", "Bahasa (EN/ID)"), L("Switch bot, alerts, daily report & PNG charts live", "Ganti bahasa bot, peringatan, laporan harian & grafik PNG langsung")))
 	sb.WriteString(`</table>`)
 
 	if lastOutput != "" {
 		sb.WriteString(fmt.Sprintf(`<details open><summary>💻 %s</summary><pre>%s</pre></details>`, L("Last Execution Output", "Hasil Eksekusi Terakhir"), EscapeHTML(lastOutput)))
 	}
+	sb.WriteString(richTimeFooter())
+	return sb.String()
+}
+
+func FormatLanguagePicker() string {
+	active := "🇬🇧 English"
+	if IsID() {
+		active = "🇮🇩 Bahasa Indonesia"
+	}
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf(`<h3>🌐 %s</h3>`, L("Bot Language Settings", "Pengaturan Bahasa Bot")))
+	sb.WriteString(fmt.Sprintf(
+		`<blockquote><b>%s:</b> <mark>%s</mark><br/>%s</blockquote>`,
+		L("Active Language", "Bahasa Aktif"),
+		active,
+		L("Choose a language below. Changes apply immediately to all bot menus, alerts, daily reports, PNG charts, and slash commands.",
+			"Pilih bahasa di bawah ini. Perubahan langsung berlaku untuk seluruh menu bot, peringatan, laporan harian, grafik PNG, dan daftar perintah."),
+	))
 	sb.WriteString(richTimeFooter())
 	return sb.String()
 }

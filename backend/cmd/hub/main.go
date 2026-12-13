@@ -141,12 +141,16 @@ func main() {
 	if v, ok := st.GetSetting("daily_digest_enabled"); ok {
 		dailyEnabled = v == "1" || v == "true"
 	}
+	activeLang := cfg.Lang
+	if v, ok := st.GetSetting("app_lang"); ok && (v == "en" || v == "id") {
+		activeLang = v
+	}
 
 	telegram.Configure(telegram.RuntimeConfig{
 		AppName:      cfg.AppName,
 		PortalURL:    cfg.PortalURL,
 		BotUsername:  cfg.TGBotUsername,
-		Lang:         cfg.Lang,
+		Lang:         activeLang,
 		Location:     cfg.Location,
 		DailyHour:    dailyHour,
 		DailyEnabled: dailyEnabled,
@@ -472,7 +476,7 @@ func (h *Hub) handleConfig(w http.ResponseWriter, r *http.Request) {
 		AppName:            h.cfg.AppName,
 		PortalURL:          h.cfg.PortalURL,
 		BotUsername:        h.cfg.TGBotUsername,
-		DefaultLang:        h.cfg.Lang,
+		DefaultLang:        telegram.GetConfig().Lang,
 		Timezone:           h.cfg.Timezone,
 		DailyDigestHour:    hr,
 		DailyDigestEnabled: en,
@@ -491,12 +495,13 @@ func (h *Hub) handleSettings(w http.ResponseWriter, r *http.Request, user string
 			"daily_digest_hour":    hr,
 			"daily_digest_enabled": en,
 			"timezone":             h.cfg.Timezone,
-			"default_lang":         h.cfg.Lang,
+			"default_lang":         telegram.GetConfig().Lang,
 		})
 	case http.MethodPost:
 		var body struct {
-			DailyDigestHour    *int  `json:"daily_digest_hour"`
-			DailyDigestEnabled *bool `json:"daily_digest_enabled"`
+			DailyDigestHour    *int    `json:"daily_digest_hour"`
+			DailyDigestEnabled *bool   `json:"daily_digest_enabled"`
+			Lang               *string `json:"lang"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&body); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid payload"})
@@ -519,12 +524,16 @@ func (h *Hub) handleSettings(w http.ResponseWriter, r *http.Request, user string
 				_ = h.store.SetSetting("daily_digest_enabled", "0")
 			}
 		}
+		if body.Lang != nil && (*body.Lang == "en" || *body.Lang == "id") {
+			h.tgBot.SwitchLanguage(*body.Lang, user)
+		}
 		h.tgBot.UpdateSchedule(hr, en)
-		_ = h.store.InsertAudit(user, auth.ClientIP(r), "settings.update", "daily_digest", "ok", fmt.Sprintf("hour=%02d enabled=%v", hr, en))
+		_ = h.store.InsertAudit(user, auth.ClientIP(r), "settings.update", "daily_digest", "ok", fmt.Sprintf("hour=%02d enabled=%v lang=%s", hr, en, telegram.GetConfig().Lang))
 		writeJSON(w, http.StatusOK, map[string]interface{}{
 			"ok":                   true,
 			"daily_digest_hour":    hr,
 			"daily_digest_enabled": en,
+			"default_lang":         telegram.GetConfig().Lang,
 		})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
@@ -1445,6 +1454,13 @@ func (h *Hub) JournalVacuum(ctx context.Context, nodeID, actor string) (string, 
 	_ = json.Unmarshal(res.Payload, &out)
 	_ = h.store.InsertAudit(actor, "bot-api", "ops.journal_vacuum", nodeID, "ok", "vacuumed journal to 200M")
 	return strings.TrimSpace(out.Output), nil
+}
+
+func (h *Hub) SetLanguage(lang, actor string) string {
+	norm := telegram.SetLanguage(lang)
+	_ = h.store.SetSetting("app_lang", norm)
+	_ = h.store.InsertAudit(actor, "bot-api", "settings.language", "telegram", "ok", "lang="+norm)
+	return norm
 }
 
 func (h *Hub) LogAudit(actor, ip, action, target, result, detail string) {

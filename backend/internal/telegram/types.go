@@ -68,6 +68,21 @@ func SetDailySchedule(hour int, enabled bool) {
 	curCfg.DailyEnabled = enabled
 }
 
+// SetLanguage updates the active bot/alert localization ("en" or "id") dynamically at runtime.
+func SetLanguage(lang string) string {
+	norm := strings.ToLower(strings.TrimSpace(lang))
+	switch norm {
+	case "id", "indonesia", "indonesian", "indo":
+		norm = "id"
+	default:
+		norm = "en"
+	}
+	cfgMu.Lock()
+	curCfg.Lang = norm
+	cfgMu.Unlock()
+	return norm
+}
+
 // IsID reports whether Indonesian localization is active.
 func IsID() bool {
 	cfgMu.RLock()
@@ -209,5 +224,6 @@ type Backend interface {
 	UpsertBudget(ctx context.Context, nodeID string, req protocol.RPCUpsertBudgetRequest, actor string) (protocol.RPCUpsertBudgetResponse, error)
 	NginxReload(ctx context.Context, nodeID, actor string) (string, error)
 	JournalVacuum(ctx context.Context, nodeID, actor string) (string, error)
+	SetLanguage(lang, actor string) string
 	LogAudit(actor, ip, action, target, result, detail string)
 }

@@ -78,6 +78,55 @@ func (b *Bot) Schedule() (int, bool) {
 	return b.dailyHour, b.dailyEnabled
 }
 
+// registerCommands syncs native Telegram `/` command descriptions in the active language.
+func (b *Bot) registerCommands(ctx context.Context) {
+	if b == nil || !b.client.Configured() {
+		return
+	}
+	cmds := []BotCommand{
+		{Command: "start", Description: L("Open OCI monitoring command deck", "Buka Panel Utama pemantauan Oracle Cloud")},
+		{Command: "daily", Description: L("Daily Always Free cost & 24h usage report", "Kirim laporan biaya harian Always Free & pemakaian 24 jam")},
+		{Command: "digest", Description: L("Visual PNG telemetry chart & fleet summary", "Kirim laporan visual grafik PNG dan ringkasan armada")},
+		{Command: "chart", Description: L("Render PNG telemetry chart (1h / 6h / 24h)", "Tampilkan grafik telemetri PNG (1 Jam / 6 Jam / 24 Jam)")},
+		{Command: "nodes", Description: L("Compute, per-core CPU & top processes", "Lihat komputasi, beban per-core, dan proses terberat")},
+		{Command: "storage", Description: L("Boot volumes & directory breakdown", "Lihat kapasitas volume boot dan rincian direktori")},
+		{Command: "finops", Description: L("OCI billing, Always Free quotas & email guards", "Lihat tagihan OCI, kuota Always Free, dan pengaman email")},
+		{Command: "ssl", Description: L("HTTPS endpoints latency & TLS certificate expiry", "Lihat latensi endpoint HTTPS dan masa berlaku sertifikat TLS")},
+		{Command: "network", Description: L("Interconnect RTT, VNIC throughput & open ports", "Lihat latensi koneksi, VNIC, dan port terbuka")},
+		{Command: "services", Description: L("Systemd services status across all nodes", "Lihat status layanan Systemd pada seluruh server")},
+		{Command: "security", Description: L("Alerts, SSH, Fail2ban & operator audit log", "Lihat peringatan aktif, keamanan SSH, Fail2ban, dan riwayat audit")},
+		{Command: "ops", Description: L("Quick maintenance actions (OCI sync, Nginx, logs)", "Jalankan aksi cepat dan perawatan server (OCI, Nginx, Log)")},
+		{Command: "lang", Description: L("Switch bot language (English / Indonesian)", "Ganti bahasa bot (Indonesia / Inggris)")},
+	}
+	if err := b.client.SetMyCommands(ctx, cmds); err != nil {
+		log.Printf("[tg-bot] setMyCommands warning: %v", err)
+	} else {
+		log.Printf("[tg-bot] registered %d slash commands on Telegram (lang=%s)", len(cmds), GetConfig().Lang)
+	}
+}
+
+// InvalidateCharts clears cached PNG charts so subsequent renders reflect updated language/branding.
+func (b *Bot) InvalidateCharts() {
+	b.chartMu.Lock()
+	b.chartCache = make(map[string]cachedChart)
+	b.chartMu.Unlock()
+}
+
+// SwitchLanguage switches bot/alert/chart localization live, persists via Hub, and refreshes command menu.
+func (b *Bot) SwitchLanguage(lang, actor string) string {
+	norm := b.backend.SetLanguage(lang, actor)
+	b.InvalidateCharts()
+	go func() {
+		rctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		b.registerCommands(rctx)
+	}()
+	go func() {
+		_, _, _ = b.BuildChartCached("1h", true)
+	}()
+	return norm
+}
+
 // Start registers native slash commands, starts HTTP/2 keep-alive, warms caches, and launches polling.
 func (b *Bot) Start(ctx context.Context) {
 	if b == nil || !b.client.Configured() || b.ownerID == 0 {
@@ -89,25 +138,7 @@ func (b *Bot) Start(ctx context.Context) {
 	go func() {
 		regCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		cmds := []BotCommand{
-			{Command: "start", Description: L("Open OCI monitoring command deck", "Buka Panel Utama pemantauan Oracle Cloud")},
-			{Command: "daily", Description: L("Daily Always Free cost & 24h usage report", "Kirim laporan biaya harian Always Free & pemakaian 24 jam")},
-			{Command: "digest", Description: L("Visual PNG telemetry chart & fleet summary", "Kirim laporan visual grafik PNG dan ringkasan armada")},
-			{Command: "chart", Description: L("Render PNG telemetry chart (1h / 6h / 24h)", "Tampilkan grafik telemetri PNG (1 Jam / 6 Jam / 24 Jam)")},
-			{Command: "nodes", Description: L("Compute, per-core CPU & top processes", "Lihat komputasi, beban per-core, dan proses terberat")},
-			{Command: "storage", Description: L("Boot volumes & directory breakdown", "Lihat kapasitas volume boot dan rincian direktori")},
-			{Command: "finops", Description: L("OCI billing, Always Free quotas & email guards", "Lihat tagihan OCI, kuota Always Free, dan pengaman email")},
-			{Command: "ssl", Description: L("HTTPS endpoints latency & TLS certificate expiry", "Lihat latensi endpoint HTTPS dan masa berlaku sertifikat TLS")},
-			{Command: "network", Description: L("Interconnect RTT, VNIC throughput & open ports", "Lihat latensi koneksi, VNIC, dan port terbuka")},
-			{Command: "services", Description: L("Systemd services status across all nodes", "Lihat status layanan Systemd pada seluruh server")},
-			{Command: "security", Description: L("Alerts, SSH, Fail2ban & operator audit log", "Lihat peringatan aktif, keamanan SSH, Fail2ban, dan riwayat audit")},
-			{Command: "ops", Description: L("Quick maintenance actions (OCI sync, Nginx, logs)", "Jalankan aksi cepat dan perawatan server (OCI, Nginx, Log)")},
-		}
-		if err := b.client.SetMyCommands(regCtx, cmds); err != nil {
-			log.Printf("[tg-bot] setMyCommands warning: %v", err)
-		} else {
-			log.Printf("[tg-bot] registered %d slash commands on Telegram (lang=%s)", len(cmds), GetConfig().Lang)
-		}
+		b.registerCommands(regCtx)
 	}()
 
 	go b.cacheWarmLoop(ctx)
@@ -451,6 +482,18 @@ func (b *Bot) handleCommand(ctx context.Context, msg *Message) {
 		snap := b.fastSnapshot()
 		_ = b.sendRichSafe(ctx, chatStr, FormatRunbooks(snap, ""), RunbooksKeyboard(snap.Nodes))
 
+	case "/lang", "/language", "/bahasa":
+		switch arg {
+		case "en", "eng", "english":
+			b.SwitchLanguage("en", actor)
+			_ = b.sendRichSafe(ctx, chatStr, FormatOverview(b.fastSnapshot()), MainMenuKeyboard("overview"))
+		case "id", "indo", "indonesia", "indonesian":
+			b.SwitchLanguage("id", actor)
+			_ = b.sendRichSafe(ctx, chatStr, FormatOverview(b.fastSnapshot()), MainMenuKeyboard("overview"))
+		default:
+			_ = b.sendRichSafe(ctx, chatStr, FormatLanguagePicker(), LanguageKeyboard())
+		}
+
 	default:
 		_ = b.sendRichSafe(ctx, chatStr, FormatOverview(b.fastSnapshot()), MainMenuKeyboard("overview"))
 	}
@@ -494,6 +537,41 @@ func (b *Bot) handleCallback(ctx context.Context, cb *CallbackQuery) {
 		ackAsync(L("Sending daily report...", "Mengirim laporan harian..."))
 		if err := b.SendDailyBriefing(ctx, false); err != nil {
 			_, _ = b.client.SendMessage(ctx, chatStr, fmt.Sprintf("❌ %s: <code>%s</code>", L("Failed to send daily report", "Gagal mengirim laporan harian"), EscapeHTML(err.Error())), nil, false)
+		}
+
+	case strings.HasPrefix(data, "lang:"):
+		parts := strings.Split(strings.TrimPrefix(data, "lang:"), ":")
+		target := parts[0]
+		origin := "picker"
+		if len(parts) >= 2 && parts[1] != "" {
+			origin = parts[1]
+		}
+		if target == "toggle" {
+			if IsID() {
+				target = "en"
+			} else {
+				target = "id"
+			}
+		}
+		cur := GetConfig().Lang
+		if (target == "id" && cur == "id") || (target != "id" && cur == "en") {
+			ackAsync(L("🇬🇧 Already using English", "🇮🇩 Sudah menggunakan Bahasa Indonesia"))
+			return
+		}
+		norm := b.SwitchLanguage(target, actor)
+		if norm == "id" {
+			ackAsync("🇮🇩 Bahasa diubah ke Indonesia ✓")
+		} else {
+			ackAsync("🇬🇧 Language switched to English ✓")
+		}
+		switch origin {
+		case "ops":
+			snap := b.fastSnapshot()
+			b.editRichSafe(ctx, chatStr, msgID, FormatRunbooks(snap, ""), RunbooksKeyboard(snap.Nodes))
+		case "overview":
+			b.editRichSafe(ctx, chatStr, msgID, FormatOverview(b.fastSnapshot()), MainMenuKeyboard("overview"))
+		default:
+			b.editRichSafe(ctx, chatStr, msgID, FormatLanguagePicker(), LanguageKeyboard())
 		}
 
 	case strings.HasPrefix(data, "v:") || strings.HasPrefix(data, "r:"):
