@@ -181,25 +181,43 @@ func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.Met
 	)
 	drawText(img, fb.face("ss", 14.5), subTxt, 96, 69, colTextSec)
 
-	// Right header: Health Score pill + Local Timestamp
-	score := snap.Summary.HealthScore
-	scoreCol := colCyan
-	if score < 70 {
-		scoreCol = colRose
-	} else if score < 90 {
-		scoreCol = colAmber
+	// Right header: Concrete Node/Alert Status pill + Local Timestamp
+	online := snap.Summary.NodesOnline
+	total := snap.Summary.NodesTotal
+	if total == 0 {
+		total = len(snap.Nodes)
+		online = len(snap.Nodes)
 	}
-	scoreTxt := fmt.Sprintf("%s %d/100", L("SCORE", "SKOR"), score)
-	pillFace := fb.face("mb", 13.5)
-	pillW := measureText(pillFace, scoreTxt) + 42
+	pillCol := colCyan
+	pillTxt := fmt.Sprintf("%d/%d %s", online, total, L("NODES ONLINE", "SERVER AKTIF"))
+	if total == 1 {
+		pillTxt = fmt.Sprintf("%d/%d %s", online, total, L("NODE ONLINE", "SERVER AKTIF"))
+	}
+	if snap.Summary.AlertsActive > 0 {
+		pillCol = colAmber
+		if snap.Summary.HealthScore < 70 {
+			pillCol = colRose
+		}
+		pillTxt = fmt.Sprintf("%d %s", snap.Summary.AlertsActive, L("ACTIVE ALERTS", "PERINGATAN AKTIF"))
+		if snap.Summary.AlertsActive == 1 {
+			pillTxt = fmt.Sprintf("1 %s", L("ACTIVE ALERT", "PERINGATAN AKTIF"))
+		}
+	} else if online < total {
+		pillCol = colAmber
+		if online == 0 {
+			pillCol = colRose
+		}
+	}
+	pillFace := fb.face("mb", 13.0)
+	pillW := measureText(pillFace, pillTxt) + 42
 	pillX := chartCanvasW - 36 - pillW
-	drawRoundedBox(img, pillX, 26, pillW, 30, 15, blendColor(colCard, scoreCol, 0.14), blendColor(colBorder, scoreCol, 0.45))
-	drawFilledCircle(img, float32(pillX+16), 41, 4.2, scoreCol)
+	drawRoundedBox(img, pillX, 26, pillW, 30, 15, blendColor(colCard, pillCol, 0.14), blendColor(colBorder, pillCol, 0.45))
+	drawFilledCircle(img, float32(pillX+16), 41, 4.2, pillCol)
 	pillTextCol := colTextPri
-	if score < 90 {
-		pillTextCol = scoreCol
+	if pillCol != colCyan {
+		pillTextCol = pillCol
 	}
-	drawText(img, pillFace, scoreTxt, pillX+28, 45, pillTextCol)
+	drawText(img, pillFace, pillTxt, pillX+28, 45, pillTextCol)
 
 	nowStr := FormatDateTime(NowLocal(), " · ")
 	drawTextRight(img, fb.face("mr", 13), nowStr, chartCanvasW-36, 72, colTextMuted)

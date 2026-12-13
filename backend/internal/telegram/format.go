@@ -549,8 +549,8 @@ func FormatRichVisualDigest(snap FleetSnapshot, rangeLabel, title string) string
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("<h3>📊 %s</h3>", EscapeHTML(title)))
 	sb.WriteString(fmt.Sprintf(
-		"<p>%s <b>%s</b> · %s <code>%d/100</code> · <code>%s</code></p>",
-		statusIcon, EscapeHTML(statusTxt), L("Score", "Skor"), s.HealthScore, EscapeHTML(costPill)))
+		"<p>%s <b>%s</b> · <code>%d/%d %s</code> · <code>%s</code></p>",
+		statusIcon, EscapeHTML(statusTxt), s.NodesOnline, s.NodesTotal, L("Nodes Online", "Server Aktif"), EscapeHTML(costPill)))
 
 	sb.WriteString(`<figure><img src="tg://photo?id=chart"/></figure>`)
 
@@ -671,8 +671,14 @@ func FormatOverview(snap FleetSnapshot) string {
 
 	sb.WriteString(`<table bordered striped compact>`)
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th>%s</th></tr>`, L("Metric", "Metrik"), L("Current", "Nilai Terkini"), L("Detail", "Keterangan")))
-	sb.WriteString(fmt.Sprintf(`<tr><td>🏆 %s</td><td align="right"><b>%d/100</b></td><td>%d/%d %s</td></tr>`,
-		L("Health Score", "Skor Kesehatan"), s.HealthScore, s.NodesOnline, s.NodesTotal, L("Nodes Online", "Server Aktif")))
+	healthLabel := L("Normal", "Normal")
+	if s.HealthScore < 70 {
+		healthLabel = L("Critical", "Gangguan")
+	} else if s.HealthScore < 90 {
+		healthLabel = L("Attention", "Perhatian")
+	}
+	sb.WriteString(fmt.Sprintf(`<tr><td>🛡️ %s</td><td align="right"><b>%s (%d%%)</b></td><td>%d/%d %s</td></tr>`,
+		L("System Health", "Kesehatan"), healthLabel, s.HealthScore, s.NodesOnline, s.NodesTotal, L("Nodes Online", "Server Aktif")))
 	sb.WriteString(fmt.Sprintf(`<tr><td>💰 %s</td><td align="right"><b>%s %.2f</b></td><td>%s</td></tr>`,
 		L("OCI Spend (MTD)", "Biaya OCI (MTD)"), EscapeHTML(curr), s.CostMTDTotal, EscapeHTML(spendNote)))
 	sb.WriteString(fmt.Sprintf(`<tr><td>🌐 %s</td><td align="right"><b>%s</b></td><td>%s</td></tr>`,
@@ -1703,8 +1709,14 @@ func FormatTestCard(triggeredBy string, snap FleetSnapshot) string {
 	sb.WriteString(fmt.Sprintf(`<p><mark>%s</mark></p>`, L("BOT CONNECTION VERIFIED", "KONEKSI BOT TERVERIFIKASI")))
 	sb.WriteString(`<table bordered striped compact>`)
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td><code>%s</code></td></tr>`, L("Triggered By", "Dijalankan Oleh"), EscapeHTML(triggeredBy)))
-	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td><b>%d/%d %s · %s %d/100</b></td></tr>`,
-		L("Server Status", "Status Server"), snap.Summary.NodesOnline, snap.Summary.NodesTotal, L("Online", "Aktif"), L("Score", "Skor"), snap.Summary.HealthScore))
+	healthWord := L("Healthy", "Normal")
+	if snap.Summary.HealthScore < 70 {
+		healthWord = L("Critical", "Gangguan")
+	} else if snap.Summary.HealthScore < 90 {
+		healthWord = L("Attention", "Perhatian")
+	}
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td><b>%d/%d %s · %s</b></td></tr>`,
+		L("Server Status", "Status Server"), snap.Summary.NodesOnline, snap.Summary.NodesTotal, L("Nodes Online", "Server Aktif"), healthWord))
 	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><td>%s</td></tr>`,
 		L("Capabilities", "Fitur Aktif"), L("Native Tables · Retina PNG Charts · Daily Report · Mini App", "Tabel Interaktif · Grafik PNG · Laporan Harian · Mini App")))
 	sb.WriteString(`</table>`)
