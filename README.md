@@ -3,10 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/whxxyu/OCI-MonitorAnything/actions/workflows/ci.yml"><img src="https://github.com/whxxyu/OCI-MonitorAnything/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/whxxyu/OCI-MonitorAnything/releases/latest"><img src="https://img.shields.io/github/v/release/whxxyu/OCI-MonitorAnything?display_name=tag&color=06b6d4" alt="Release" /></a>
-  <a href="backend/go.mod"><img src="https://img.shields.io/badge/Go-1.25-00ADD8" alt="Go 1.25" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981" alt="MIT License" /></a>
+  <a href="https://github.com/whxxyu/OCI-MonitorAnything/releases/latest"><img src="https://img.shields.io/github/v/release/whxxyu/OCI-MonitorAnything?display_name=tag&labelColor=0f172a&color=0284c7" alt="Release" /></a>
+  <a href="backend/go.mod"><img src="https://img.shields.io/badge/Go-1.25-38bdf8?labelColor=0f172a" alt="Go 1.25" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b?labelColor=0f172a" alt="MIT License" /></a>
 </p>
 
 <p align="center">
@@ -27,7 +26,7 @@
 - **Automatic `$0.01` Budget Guard + Manual Edit** — Auto-detects your OCI Console owner email and creates an idempotent `$0.01` budget alert (`oci-monitor-anything-free-guard`). Adjust anytime via Web UI, Telegram (`/budget`), or CLI (`--setup-budget`).
 - **7-Day OCI Idle Reclaim Protection** — Monitors official OCI `p95` CPU & RAM metrics against Oracle's `20%` reclaim threshold.
 - **Single-Binary Embedded UI (`~9 MB`)** — Full bilingual (`EN` / `ID`) React NOC dashboard embedded directly inside `oci-noc-hub`, paired with a static `oci-noc-agent` (`linux/arm64` & `linux/amd64`).
-- **Telegram Bot & Zero-Trust Mini App** — Instant inline navigation across 12 commands, native HTML tables, Go-rendered `1200×760` PNG telemetry digests, Daily Free-Tier Reports, and HMAC-SHA256 Mini App auto-login.
+- **Telegram Bot & Zero-Trust Mini App** — Instant inline navigation across 13 commands, native HTML tables, Go-rendered `1080×840` PNG telemetry digests, Daily Free-Tier Reports, and HMAC-SHA256 Mini App auto-login.
 
 ---
 
