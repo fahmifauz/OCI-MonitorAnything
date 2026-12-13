@@ -53,5 +53,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Frontend: non-default views are lazy-loaded (main bundle 470 kB -> 316 kB,
   gzip 126 kB -> 94 kB).
 - Tests for auth IP handling, budget ownership, probe IP guard, per-node
-  token parsing, and session hashing; CI runs with read-only permissions;
-  Dependabot added for Go, npm, Actions, and Docker.
+  token parsing, and session hashing; Dependabot added for Go, npm,
+  Actions, and Docker.
