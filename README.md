@@ -227,12 +227,18 @@ flowchart LR
 
 ## Upgrading
 
+**Native:**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
   | sudo bash -s -- --upgrade
 ```
-
 Creates a SQLite backup, verifies SHA256 checksums, swaps binaries atomically, preserves `/etc/oci-monitor-anything/*.env`, and restarts services.
+
+**Docker:**
+```bash
+docker compose pull && docker compose up -d
+```
+Pulls the latest `ghcr.io/whxxyu/oci-monitor-anything:latest` image and recreates the containers while keeping your SQLite database safe in the `hub_data` volume. *(For secondary Docker agents: `docker compose -f docker-compose.agent.yml pull && docker compose -f docker-compose.agent.yml up -d`.)*
 
 ---
 
