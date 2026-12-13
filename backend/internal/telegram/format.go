@@ -792,23 +792,17 @@ func FormatFinOps(snap FleetSnapshot) string {
 		L("Budget Guard", "Pengaman Biaya"), guardActive, len(snap.Nodes), L("Active", "Aktif")))
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Tenancy Billing & Quotas", "Tagihan & Kuota Always Free")))
-	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">MTD</th><th align="right">%s</th><th align="right">A1</th><th align="right">Egress</th><th align="right">%s</th></tr>`,
-		L("Node", "Server"), L("30d Zero", "30h Nol"), L("Idle 7d", "Idle 7h")))
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">MTD</th><th align="right">A1</th><th align="right">Egress</th><th align="right">%s</th></tr>`,
+		L("Node", "Server"), L("Idle 7d", "Idle 7h")))
 	for _, n := range snap.Nodes {
 		fo := n.FinOps
 		if fo == nil {
-			sb.WriteString(fmt.Sprintf(`<tr><td><b>%s</b></td><td colspan="5"><i>%s</i></td></tr>`, EscapeHTML(n.Meta.ID), L("awaiting OCI sync...", "menunggu sinkronisasi OCI...")))
+			sb.WriteString(fmt.Sprintf(`<tr><td><b>%s</b></td><td colspan="4"><i>%s</i></td></tr>`, EscapeHTML(n.Meta.ID), L("awaiting OCI sync...", "menunggu sinkronisasi OCI...")))
 			continue
 		}
 		if fo.Status == "no_iam" && !fo.IAMConfigured {
-			sb.WriteString(fmt.Sprintf(`<tr><td><b>%s</b></td><td colspan="5"><i>%s</i></td></tr>`, EscapeHTML(n.Meta.ID), L("OCI IAM Policy not configured yet", "IAM Policy OCI belum dikonfigurasi")))
+			sb.WriteString(fmt.Sprintf(`<tr><td><b>%s</b></td><td colspan="4"><i>%s</i></td></tr>`, EscapeHTML(n.Meta.ID), L("OCI IAM Policy not configured yet", "IAM Policy OCI belum dikonfigurasi")))
 			continue
-		}
-		zeroDays := 0
-		for _, d := range fo.CostSeries {
-			if d.Cost <= 0.001 {
-				zeroDays++
-			}
 		}
 		idleStr := "—"
 		if fo.IdleCPUP95 != nil && fo.IdleRAMP95 != nil {
@@ -823,9 +817,9 @@ func FormatFinOps(snap FleetSnapshot) string {
 			fc = curr
 		}
 		sb.WriteString(fmt.Sprintf(
-			`<tr><td><b>%s</b><br/><i>%s</i></td><td align="right"><b>%s %.2f</b></td><td align="right"><code>%d/%d</code></td><td align="right"><code>%.0fC/%.0fG</code></td><td align="right"><code>%.1fG</code></td><td align="right"><code>%s</code></td></tr>`,
+			`<tr><td><b>%s</b><br/><i>%s</i></td><td align="right"><b>%s %.2f</b></td><td align="right"><code>%.0fC/%.0fG</code></td><td align="right"><code>%.1fG</code></td><td align="right"><code>%s</code></td></tr>`,
 			EscapeHTML(n.Meta.ID), EscapeHTML(strings.ToUpper(fo.Account)),
-			EscapeHTML(fc), fo.CostMTD, zeroDays, len(fo.CostSeries),
+			EscapeHTML(fc), fo.CostMTD,
 			fo.OCPUUsed, fo.RAMGBUsed, fo.EgressUsedGB, EscapeHTML(idleStr)))
 	}
 	sb.WriteString(`</table>`)
@@ -1474,19 +1468,13 @@ func FormatDailyReport(snap FleetSnapshot, usageByNode map[string]DailyNodeUsage
 	sb.WriteString(fmt.Sprintf(`<p>%s <mark>%s</mark><br/>%s</p>`, verdictIcon, EscapeHTML(verdictBadge), summaryLead))
 
 	sb.WriteString(fmt.Sprintf(`<table bordered striped compact><caption>%s</caption>`, L("Billing & Always Free Status", "Biaya & Status Always Free")))
-	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">%s</th></tr>`,
-		L("Node", "Server"), L("Yesterday", "Kemarin"), L("This Month", "Bulan Ini"), L("30 Days", "30 Hari"), L("Idle 7d", "Idle 7h")))
+	sb.WriteString(fmt.Sprintf(`<tr><th>%s</th><th align="right">%s</th><th align="right">%s</th><th align="right">%s</th></tr>`,
+		L("Node", "Server"), L("Yesterday", "Kemarin"), L("This Month", "Bulan Ini"), L("Idle 7d", "Idle 7h")))
 	for _, n := range snap.Nodes {
 		fo := n.FinOps
 		if fo == nil {
-			sb.WriteString(fmt.Sprintf(`<tr><td><b>%s</b></td><td colspan="4"><i>%s</i></td></tr>`, EscapeHTML(n.Meta.ID), L("Awaiting sync...", "Menunggu sinkronisasi...")))
+			sb.WriteString(fmt.Sprintf(`<tr><td><b>%s</b></td><td colspan="3"><i>%s</i></td></tr>`, EscapeHTML(n.Meta.ID), L("Awaiting sync...", "Menunggu sinkronisasi...")))
 			continue
-		}
-		zeroDays := 0
-		for _, d := range fo.CostSeries {
-			if d.Cost <= 0.001 {
-				zeroDays++
-			}
 		}
 		idleStr := L("Safe ✅", "Aman ✅")
 		if fo.IdleCPUP95 != nil && fo.IdleRAMP95 != nil {
@@ -1501,8 +1489,8 @@ func FormatDailyReport(snap FleetSnapshot, usageByNode map[string]DailyNodeUsage
 			fc = curr
 		}
 		sb.WriteString(fmt.Sprintf(
-			`<tr><td><b>%s</b></td><td align="right"><b>%s %.2f</b></td><td align="right"><code>%s %.2f</code></td><td align="right"><code>%d/%d</code></td><td align="right"><code>%s</code></td></tr>`,
-			EscapeHTML(n.Meta.ID), EscapeHTML(fc), fo.CostYesterday, EscapeHTML(fc), fo.CostMTD, zeroDays, len(fo.CostSeries), EscapeHTML(idleStr)))
+			`<tr><td><b>%s</b></td><td align="right"><b>%s %.2f</b></td><td align="right"><code>%s %.2f</code></td><td align="right"><code>%s</code></td></tr>`,
+			EscapeHTML(n.Meta.ID), EscapeHTML(fc), fo.CostYesterday, EscapeHTML(fc), fo.CostMTD, EscapeHTML(idleStr)))
 	}
 	sb.WriteString(`</table>`)
 
