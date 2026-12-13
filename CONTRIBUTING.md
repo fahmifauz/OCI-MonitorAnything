@@ -4,8 +4,8 @@ Thank you for your interest in improving **OCI-MonitorAnything**!
 
 ## Development Prerequisites
 
-- **Go** `1.24+` (with `gcc` / C toolchain for `github.com/mattn/go-sqlite3`)
-- **Node.js** `20+` and `npm`
+- **Go** `1.27+` (with `gcc` / C toolchain for `github.com/mattn/go-sqlite3`)
+- **Node.js** `22+` and `npm`
 
 ## Quick Local Workflow
 

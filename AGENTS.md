@@ -68,13 +68,34 @@ curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scr
     --node-id oci-eu-frankfurt
 ```
 
-#### Case C — Safe Zero-Downtime Upgrade
+#### Case C — Pre-Built Multi-Arch Docker Deployment (GHCR)
 
-Backs up SQLite WAL database automatically, verifies SHA256 checksums, swaps binaries atomically, and restarts services:
+For Docker-first hosts (`linux/arm64` & `linux/amd64`, zero local build):
 
+```bash
+curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.yml
+# Set PANEL_PASSWORD and AGENT_TOKEN in .env (or inside docker-compose.yml)
+docker compose up -d
+```
+
+For secondary OCI nodes via Docker:
+```bash
+curl -fsSLO https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/docker-compose.agent.yml
+HUB_WS_URL="wss://monitor.example.com/api/agent/ws" AGENT_TOKEN="<AGENT_TOKEN>" \
+  docker compose -f docker-compose.agent.yml up -d
+```
+
+#### Case D — Safe Zero-Downtime Upgrade
+
+**Native** (backs up SQLite DB automatically, verifies SHA256 checksums, swaps binaries atomically, restarts services):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/whxxyu/OCI-MonitorAnything/main/scripts/install.sh \
   | sudo bash -s -- --upgrade
+```
+
+**Docker:**
+```bash
+docker compose pull && docker compose up -d
 ```
 
 ---
@@ -176,7 +197,7 @@ backend/
     alert/engine.go             # Bilingual automated alert evaluator
     telegram/                   # Bot API client, bilingual HTML views, 1080x840 Go PNG chart renderer
     auth/                       # Session cookies + Zero-Trust Telegram Mini App HMAC-SHA256 verifier
-    demo/demo.go                # Standalone --demo simulator (1..4 anonymized OCI nodes)
+    demo/demo.go                # Standalone --demo simulator (1..3 anonymized OCI nodes)
     webui/embed.go              # //go:embed all:dist single-binary React SPA mount
 frontend/
   src/

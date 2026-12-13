@@ -25,7 +25,7 @@
 - **100% Native Go OCI FinOps (`oci-go-sdk/v65`)** — Authenticates via Instance Principal (`IMDSv2`) with automatic **Free Tier (`2 OCPU / 12 GB`) vs PAYG (`4 OCPU / 24 GB`)** detection. No API keys on disk, no Python runtime, no OCI CLI.
 - **Automatic `$0.01` Budget Guard + Manual Edit** — Auto-detects your OCI Console owner email and creates an idempotent `$0.01` budget alert (`oci-monitor-anything-free-guard`). Adjust anytime via Web UI, Telegram (`/budget`), or CLI (`--setup-budget`).
 - **7-Day OCI Idle Reclaim Protection** — Monitors official OCI `p95` CPU & RAM metrics against Oracle's `20%` reclaim threshold.
-- **Single-Binary Embedded UI (`~9 MB`)** — Full bilingual (`EN` / `ID`) React NOC dashboard embedded directly inside `oci-noc-hub`, paired with a static `oci-noc-agent` (`linux/arm64` & `linux/amd64`).
+- **Single-Binary & Multi-Arch Docker (`~10 MB`)** — Full bilingual (`EN` / `ID`) React dashboard embedded inside `oci-noc-hub`, paired with a static `~9 MB` `oci-noc-agent` — available as native binaries or pre-built GHCR Docker images (`linux/arm64` & `linux/amd64`).
 - **Telegram Bot & Zero-Trust Mini App** — Instant inline navigation across 13 commands, native HTML tables, Go-rendered `1080×840` PNG telemetry digests, Daily Free-Tier Reports, and HMAC-SHA256 Mini App auto-login.
 
 ---
@@ -195,13 +195,13 @@ Add `TG_BOT_TOKEN`, `TG_BOT_USERNAME`, and `TG_CHAT_ID` to `/etc/oci-monitor-any
 ```mermaid
 flowchart LR
     subgraph OCI_1["OCI Instance #1 (All-in-One or Hub)"]
-        HUB["oci-noc-hub (~9.7 MB)<br/>Embedded UI · SQLite WAL · SSE · Telegram Bot"]
-        AG1["oci-noc-agent (~9.0 MB)<br/>/proc · systemd · Native Go OCI SDK"]
+        HUB["oci-noc-hub (~10 MB)<br/>Embedded UI · SQLite WAL · SSE · Telegram Bot"]
+        AG1["oci-noc-agent (~9 MB)<br/>/proc · systemd · Native Go OCI SDK"]
         AG1 -- "ws://127.0.0.1:9105/api/agent/ws" --> HUB
     end
 
     subgraph OCI_N["Optional OCI Instances #2..N"]
-        AGN["oci-noc-agent (~9.0 MB)<br/>Outbound WSS · Instance Principal"]
+        AGN["oci-noc-agent (~9 MB)<br/>Outbound WSS · Instance Principal"]
         AGN -- "wss://monitor.example.com/api/agent/ws" --> HUB
     end
 

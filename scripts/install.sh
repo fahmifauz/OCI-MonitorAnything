@@ -314,15 +314,22 @@ if [[ "$UPGRADE" -eq 1 ]]; then
   [[ -x "${INSTALL_BIN}/oci-noc-agent" || -f "${SYSTEMD_DIR}/oci-monitor-anything-agent.service" ]] && HAS_AGENT=1
   [[ "$HAS_HUB" -eq 1 || "$HAS_AGENT" -eq 1 ]] || err "No existing installation detected in ${INSTALL_BIN} or systemd."
 
-  if [[ "$HAS_HUB" -eq 1 && -f "${DATA_DIR}/hub.db" ]]; then
-    local_ts="$(date +%Y%m%d-%H%M%S)"
-    backup_path="${DATA_DIR}/hub.db.bak-${local_ts}"
-    if command -v sqlite3 >/dev/null 2>&1; then
-      sqlite3 "${DATA_DIR}/hub.db" ".backup '${backup_path}'"
-    else
-      cp -a "${DATA_DIR}/hub.db" "${backup_path}"
+  if [[ "$HAS_HUB" -eq 1 ]]; then
+    db_file="${DATA_DIR}/hub.db"
+    if [[ -f "${ETC_DIR}/hub.env" ]]; then
+      env_db="$(sed -n 's/^DB_PATH=//p' "${ETC_DIR}/hub.env" | head -n 1 | tr -d '"\r' | xargs || true)"
+      [[ -n "$env_db" ]] && db_file="$env_db"
     fi
-    ok "SQLite backup created at ${backup_path}"
+    if [[ -f "$db_file" ]]; then
+      local_ts="$(date +%Y%m%d-%H%M%S)"
+      backup_path="${db_file}.bak-${local_ts}"
+      if command -v sqlite3 >/dev/null 2>&1; then
+        sqlite3 "$db_file" ".backup '${backup_path}'"
+      else
+        cp -a "$db_file" "${backup_path}"
+      fi
+      ok "SQLite backup created at ${backup_path}"
+    fi
   fi
 
   install_binaries "$HAS_HUB" "$HAS_AGENT"

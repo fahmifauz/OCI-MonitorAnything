@@ -159,7 +159,7 @@ func getBaseCanvas(fb *fontBank) *image.RGBA {
 	return baseCanvas
 }
 
-// RenderFleetChartPNG renders a mobile-first 1080x840 flagship telemetry card
+// RenderFleetChartPNG renders a mobile-first 1080x840 telemetry card
 // focused exclusively on large, razor-sharp CPU & Memory smooth area charts.
 func RenderFleetChartPNG(snap FleetSnapshot, seriesMap map[string][]protocol.MetricSample, rangeLabel string) ([]byte, error) {
 	fb, err := getFonts()

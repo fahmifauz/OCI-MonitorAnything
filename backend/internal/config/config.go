@@ -141,15 +141,15 @@ func LoadHub(demoMode bool, demoNodes int) HubConfig {
 	if demoNodes < 1 {
 		demoNodes = 2
 	}
-	if demoNodes > 4 {
-		demoNodes = 4
+	if demoNodes > 3 {
+		demoNodes = 3
 	}
 
 	bind := envOr("HUB_BIND", envOr("HUB_LISTEN", "127.0.0.1:9105"))
 
 	return HubConfig{
 		Bind:            bind,
-		DBPath:          envOr("DB_PATH", "/var/lib/oci-monitor-anything/noc.db"),
+		DBPath:          envOr("DB_PATH", "/var/lib/oci-monitor-anything/hub.db"),
 		StaticDir:       strings.TrimSpace(os.Getenv("STATIC_DIR")),
 		AppName:         envOr("APP_NAME", "OCI-MonitorAnything"),
 		PortalURL:       portalURL,
